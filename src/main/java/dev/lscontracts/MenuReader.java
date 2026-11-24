@@ -45,7 +45,7 @@ public final class MenuReader {
 		if (title.contains("pursuit")) kind = Kind.PURSUITS;
 		else if (title.contains("contract")) kind = Kind.CONTRACTS;
 		else {
-			if (title.contains("warp")) readWarps(cs);
+			if (title.contains("warp") || title.contains("dimension")) readWarps(cs);
 			else if (Vaults.isVaultTitle(title) && Vaults.read(title, cs)) dirty = true;
 			return;
 		}
@@ -95,6 +95,10 @@ public final class MenuReader {
 			String name = st.getHoverName().getString().replaceAll("§.", "").trim();
 			String n = Text.norm(name);
 			if (n.isEmpty() || n.contains("close") || n.contains("back") || n.contains("next") || n.contains("previous")) continue;
+			// Skip warps you haven't unlocked.
+			boolean locked = false;
+			for (String l : lore(st)) if (Text.norm(l).contains("not unlocked")) locked = true;
+			if (locked) continue;
 			// Prefer a "/warp x" hint in the lore; else the item name.
 			String cmd = null;
 			for (String l : lore(st)) {

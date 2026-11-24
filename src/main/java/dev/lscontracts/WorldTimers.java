@@ -57,6 +57,7 @@ public final class WorldTimers {
 				continue;
 			}
 			String area = State.saved.timerSpots.get(spot);
+			if (area == null) area = areaFromDimension(mc);
 			if (area != null) {
 				Bosses.fromAreaTimer(area, left, now);
 			} else {
@@ -65,6 +66,23 @@ public final class WorldTimers {
 				nearbyAt = now;
 			}
 		}
+	}
+
+	private static String lastDimLogged = "";
+
+	/** Each warp is its own world; if the world's id names a boss area (e.g. "...heaven"), use it. */
+	static String areaFromDimension(Minecraft mc) {
+		String dim = mc.level.dimension().toString().toLowerCase(java.util.Locale.ROOT);
+		if (!dim.equals(lastDimLogged)) {
+			lastDimLogged = dim;
+			LsContracts.LOG.info("[lscontracts] world: {}", dim);
+		}
+		String best = null;
+		for (Bosses.Boss b : Bosses.BOSSES.values()) {
+			String a = b.area.toLowerCase(java.util.Locale.ROOT);
+			if (dim.contains(a) && (best == null || a.length() > best.length())) best = b.area;
+		}
+		return best;
 	}
 
 	/** Timer spots seen recently (spot -> last seen ms). */
