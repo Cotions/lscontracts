@@ -39,7 +39,7 @@ public final class Hud {
 	public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
 		State.Saved s = State.saved;
-		if (mc.player == null) return;
+		if (mc.player == null || !LsContracts.onLightSkies()) return;
 		Font font = mc.font;
 		if (Daily.bannerVisible()) banner(g, font);
 		if (!s.hudVisible && !editing) return;

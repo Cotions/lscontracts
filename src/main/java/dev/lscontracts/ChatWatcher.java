@@ -15,6 +15,7 @@ public final class ChatWatcher {
 	private static final Pattern PURSUIT = Pattern.compile("^\\[clan pursuit\\] • you completed a clan pursuit and earned \\+(\\d+)");
 
 	public static void onGame(Component message, boolean overlay) {
+		if (!LsContracts.onLightSkies()) return;
 		if (overlay) {
 			Trackers.onActionBar(message.getString());
 			return;

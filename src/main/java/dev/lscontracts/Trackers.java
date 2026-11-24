@@ -29,7 +29,8 @@ public final class Trackers {
 
 	/** Called from the mixin when the client predicts it broke a block. */
 	public static void onLocalBreak(BlockPos pos, BlockState before) {
-		if (before.isAir()) return;
+		if (before.isAir() || !LsContracts.onLightSkies()) return;
+		lastLocalBreakTick = tick;
 		pending.addLast(new Pending(pos.immutable(), before, tick, State.toolGoal > 0));
 		recentBreaks.addLast(new Recent(before, tick));
 		while (recentBreaks.size() > 64) recentBreaks.removeFirst();
@@ -95,6 +96,7 @@ public final class Trackers {
 
 	/** Titles and subtitles: only used to spot the treasure popup. */
 	public static void onTitle(String kind, String text) {
+		if (!LsContracts.onLightSkies()) return;
 		String n = Text.norm(text);
 		logShape(kind, n);
 		if (n.contains("treasure")) toolProc(true);
@@ -105,7 +107,11 @@ public final class Trackers {
 		// Logging turned off: formats are known now, and some bars contain other players' names.
 	}
 
+	/** Last tick you broke a block yourself. */
+	private static long lastLocalBreakTick = -100_000;
+
 	public static void onActionBar(String text) {
+		if (!LsContracts.onLightSkies()) return;
 		String n = Text.norm(text);
 		logShape("action bar", n);
 		SilentRefresh.onActionBar(n);
@@ -116,8 +122,12 @@ public final class Trackers {
 		// Same text again means the bar was only re-sent (the xp total did not move): not a new block.
 		if (n.equals(lastBarText)) return;
 		lastBarText = n;
+		BlockState broke = takeRecentBreak();
+		// AFK mining stations send "+XP" without you breaking anything: those don't count.
+		// (A break in the last 2s still counts, for tools that break several blocks at once.)
+		if (broke == null && tick - lastLocalBreakTick > 40) return;
 		State.add(TaskType.BLOCKS, 1);
-		countBlock(takeRecentBreak());
+		countBlock(broke);
 		State.add(TaskType.XP, Math.max(0, Text.num(m.group(1))));
 		State.exactSource.put(TaskType.BLOCKS, true);
 		State.exactSource.put(TaskType.XP, true);

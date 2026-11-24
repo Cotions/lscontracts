@@ -46,7 +46,18 @@ public class LsContracts implements ClientModInitializer {
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), Hud::render);
 	}
 
+	/** The mod only does anything while you're connected to LightSkies. */
+	public static boolean onLightSkies() {
+		var server = Minecraft.getInstance().getCurrentServer();
+		return server != null && server.ip != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("lightskies");
+	}
+
 	private static void tick(Minecraft mc) {
+		if (!onLightSkies()) {
+			// Swallow key presses so nothing fires later when you join LightSkies.
+			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud}) while (k.consumeClick()) {}
+			return;
+		}
 		Trackers.tick(mc);
 		MenuReader.tick(mc);
 		SilentRefresh.tick(mc);

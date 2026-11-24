@@ -26,6 +26,7 @@ public final class Vaults {
 
 	/** Remember "/pv N" you typed, in case the menu title has no number. */
 	public static void onCommand(String command) {
+		if (!LsContracts.onLightSkies()) return;
 		String c = command.trim().toLowerCase(Locale.ROOT);
 		Matcher m = CMD.matcher(c);
 		if (m.find()) {
