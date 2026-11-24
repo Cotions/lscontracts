@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.lscontracts.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MultiPlayerGameModeMixin", "ClientPacketListenerMixin", "BossHealthOverlayAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

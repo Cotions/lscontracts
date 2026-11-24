@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "lscontracts",
+  "version": "${version}",
+  "name": "LS Contracts HUD",
+  "description": "Client-side HUD for LightSkies contracts, clan pursuits and tool progress. Reads only what the server shows.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.lscontracts.LsContracts"]
+  },
+  "mixins": ["lscontracts.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

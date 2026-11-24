@@ -1,0 +1,207 @@
+package dev.lscontracts;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
+
+/** Local counting between menu syncs. Only watches what the server sends; never acts. */
+public final class Trackers {
+	private Trackers() {}
+
+	// ---------- blocks ----------
+	private record Pending(BlockPos pos, BlockState before, long tick, boolean withTool) {}
+
+	private static final Deque<Pending> pending = new ArrayDeque<>();
+	private static long tick;
+	/** Wait this long before trusting a break; a rejected break gets reverted by the server well before this. */
+	private static final int CONFIRM_TICKS = 20;
+
+	/** Called from the mixin when the client predicts it broke a block. */
+	public static void onLocalBreak(BlockPos pos, BlockState before) {
+		if (before.isAir()) return;
+		pending.addLast(new Pending(pos.immutable(), before, tick, State.toolGoal > 0));
+		recentBreaks.addLast(new Recent(before, tick));
+		while (recentBreaks.size() > 64) recentBreaks.removeFirst();
+	}
+
+	// ---------- block tracker: which block each server-confirmed break was ----------
+	private record Recent(BlockState state, long tick) {}
+
+	private static final Deque<Recent> recentBreaks = new ArrayDeque<>();
+
+	/** Name of the oldest local break from the last 2 s that hasn't been matched to a "+XP" bar yet. */
+	private static BlockState takeRecentBreak() {
+		while (!recentBreaks.isEmpty() && tick - recentBreaks.peekFirst().tick > 40) recentBreaks.removeFirst();
+		Recent r = recentBreaks.pollFirst();
+		return r != null ? r.state : null;
+	}
+
+	private static void countBlock(BlockState state) {
+		if (State.sessionStart == 0) State.sessionStart = System.currentTimeMillis();
+		String name = state == null ? "Other" : state.getBlock().getName().getString();
+		State.sessionBlocks.merge(name, 1L, Long::sum);
+		if (state != null) State.sessionBlockIcons.putIfAbsent(name, new net.minecraft.world.item.ItemStack(state.getBlock().asItem()));
+		State.sessionBlockTotal++;
+	}
+
+	private static void confirmBlocks(Minecraft mc) {
+		while (!pending.isEmpty() && tick - pending.peekFirst().tick >= CONFIRM_TICKS) {
+			Pending p = pending.removeFirst();
+			// The server's "+N XP" action bar is the real signal; only fall back to world checks without it.
+			if (mc.level == null || actionBarActive()) continue;
+			BlockState now = mc.level.getBlockState(p.pos);
+			if (now != p.before) { // still gone (or changed): the server accepted the break
+				State.add(TaskType.BLOCKS, 1);
+				countBlock(p.before);
+				if (p.withTool) State.toolLocal++;
+			}
+		}
+	}
+
+	// ---------- action bar ("+1XP · 2,605/57,855 · +3.5") sent by the server for each mined block ----------
+	private static final java.util.regex.Pattern MINE_BAR =
+			java.util.regex.Pattern.compile("\\+\\s*([0-9][0-9,.]*[kmb]?)\\s*xp\\b");
+	private static long lastActionBarTick = -100_000;
+	private static String lastBarText = "";
+	private static final java.util.Set<String> loggedShapes = new java.util.HashSet<>();
+
+	public static boolean actionBarActive() {
+		return tick - lastActionBarTick < 200; // seen in the last 10 seconds
+	}
+
+	private static long lastProcTick = -100_000;
+
+	/**
+	 * Tool treasure passive fired: counter back to 0. The on-screen popup (spawn) comes first; the
+	 * "Buried treasure!" chat line (opening the chest) is only used if no popup was seen in the last minute.
+	 */
+	public static void toolProc(boolean popup) {
+		if (!popup && tick - lastProcTick < 1200) return;
+		lastProcTick = tick;
+		State.toolBase = 0;
+		State.toolLocal = 0;
+	}
+
+	/** Titles and subtitles: only used to spot the treasure popup. */
+	public static void onTitle(String kind, String text) {
+		String n = Text.norm(text);
+		logShape(kind, n);
+		if (n.contains("treasure")) toolProc(true);
+	}
+
+	private static void logShape(String kind, String n) {
+		// Log each new message shape once (digits masked) so formats can be checked later.
+		// Logging turned off: formats are known now, and some bars contain other players' names.
+	}
+
+	public static void onActionBar(String text) {
+		String n = Text.norm(text);
+		logShape("action bar", n);
+		SilentRefresh.onActionBar(n);
+		if (n.contains("treasure")) toolProc(true);
+		java.util.regex.Matcher m = MINE_BAR.matcher(n);
+		if (!m.find()) return;
+		lastActionBarTick = tick;
+		// Same text again means the bar was only re-sent (the xp total did not move): not a new block.
+		if (n.equals(lastBarText)) return;
+		lastBarText = n;
+		State.add(TaskType.BLOCKS, 1);
+		countBlock(takeRecentBreak());
+		State.add(TaskType.XP, Math.max(0, Text.num(m.group(1))));
+		State.exactSource.put(TaskType.BLOCKS, true);
+		State.exactSource.put(TaskType.XP, true);
+		if (State.toolGoal > 0) State.toolLocal++;
+	}
+
+	// ---------- scoreboard sidebar ("Mob Kills: 15,628", "Kills: 45") ----------
+	private static final Map<TaskType, Long> lastBoard = new HashMap<>();
+
+	private static void readSidebar(Minecraft mc) {
+		Scoreboard sb = mc.level.getScoreboard();
+		Objective obj = sb.getDisplayObjective(DisplaySlot.SIDEBAR);
+		if (obj == null) return;
+		boolean sawMobs = false, sawKills = false;
+		for (PlayerScoreEntry s : sb.listPlayerScores(obj)) {
+			if (s.isHidden()) continue;
+			String line = PlayerTeam.formatNameForTeam(sb.getPlayersTeam(s.owner()), s.ownerName()).getString();
+			String n = Text.norm(line).replaceFirst("^[^a-z]+", "");
+			TaskType t;
+			if (n.startsWith("mob kills:")) t = TaskType.MOBS;
+			else if (n.startsWith("kills:")) t = TaskType.KILLS;
+			else continue;
+			String raw = n.substring(n.indexOf(':') + 1).replaceAll("[^0-9.,kmb]", "");
+			if (Text.abbreviated(raw)) continue; // rounded value, can't count from it
+			long v = Text.num(raw);
+			if (v < 0) continue;
+			if (t == TaskType.MOBS) sawMobs = true; else sawKills = true;
+			Long prev = lastBoard.put(t, v);
+			if (prev != null && v > prev && v - prev < 500) State.add(t, v - prev);
+			State.exactSource.put(t, true);
+		}
+		if (!sawMobs) lastBoard.remove(TaskType.MOBS);
+		if (!sawKills) lastBoard.remove(TaskType.KILLS);
+	}
+
+	// ---------- vanilla XP total (estimate) ----------
+	private static int lastXp = -1;
+
+	private static void readXp(Minecraft mc) {
+		int xp = mc.player.totalExperience;
+		if (!actionBarActive() && lastXp >= 0 && xp > lastXp && xp - lastXp < 1_000_000) State.add(TaskType.XP, xp - lastXp);
+		lastXp = xp;
+	}
+
+	// ---------- held tool lore ("Progress: 440/2k") ----------
+	private static void readTool(Minecraft mc) {
+		ItemStack held = mc.player.getMainHandItem();
+		State.toolLabel = null;
+		State.toolGoal = -1;
+		if (held.isEmpty()) return;
+		List<String> lines = MenuReader.lore(held);
+		String passive = null;
+		for (String raw : lines) {
+			String clean = raw.replaceAll("§.", "").trim();
+			String n = Text.norm(clean);
+			if (n.contains("(passive)") || n.contains("(active)")) {
+				passive = clean.replaceAll("\\s*[(\\[].*$", "").replaceAll(":$", "").replaceFirst("^[^A-Za-z]+", "").trim();
+			}
+			if (n.startsWith("progress:")) {
+				long[] f = Text.fraction(n);
+				if (f == null) continue;
+				if (f[0] != State.toolProgress) { // server updated the lore: trust it again
+					State.toolLocal = 0;
+					State.toolBase = -1;
+				}
+				State.toolProgress = f[0];
+				State.toolGoal = f[1];
+				State.toolLabel = passive != null ? passive : held.getHoverName().getString();
+				return;
+			}
+		}
+	}
+
+	public static void tick(Minecraft mc) {
+		tick++;
+		if (mc.player == null || mc.level == null) {
+			pending.clear();
+			lastBoard.clear();
+			lastXp = -1;
+			return;
+		}
+		confirmBlocks(mc);
+		readTool(mc);
+		readXp(mc);
+		if (tick % 10 == 0) readSidebar(mc);
+	}
+}

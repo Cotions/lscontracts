@@ -1,0 +1,175 @@
+package dev.lscontracts;
+
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Boss spawn / kill timers from the server's [Bosses] chat lines. */
+public final class Bosses {
+	private Bosses() {}
+
+	public static final class Boss {
+		public final String name;
+		public String area;
+		/** Seconds from kill to next spawn (learned from what we see, default from past logs). */
+		public int respawnSec;
+		public boolean alive;
+		/** When it spawned (if alive) or was killed (if dead); 0 = not seen yet this session. */
+		public long since;
+		/** Bosses that take turns (Heaven archangels): the other one's key, else null. */
+		public String partner;
+		/** For a pair: this one spawns next. */
+		public boolean nextUp;
+
+		Boss(String name, String area, int respawnSec) {
+			this.name = name;
+			this.area = area;
+			this.respawnSec = respawnSec;
+		}
+	}
+
+	/** Known bosses, in display order. Respawn times measured from your logs (median kill-to-spawn). */
+	public static final Map<String, Boss> BOSSES = new LinkedHashMap<>();
+	/** Health (0..1) from the boss bar at the top of the screen, while you're near a boss. */
+	public static final Map<Boss, Float> HP = new java.util.HashMap<>();
+
+	static {
+		add("Witch Queen", "Overworld", 120);
+		add("Sunken Admiral", "Beach", 300);
+		add("Black Widow", "Deepmines", 180);
+		add("Archangel Michael", "Heaven", 300);
+		add("Archangel Lucifer", "Heaven", 300);
+		pair("Archangel Michael", "Archangel Lucifer");
+	}
+
+	private static void pair(String a, String b) {
+		BOSSES.get(key(a)).partner = key(b);
+		BOSSES.get(key(b)).partner = key(a);
+	}
+
+	/** For a pair only one row is shown: the alive one, else the one up next, else the first. */
+	public static boolean showRow(Boss b) {
+		if (b.partner == null) return true;
+		Boss p = BOSSES.get(b.partner);
+		if (b.alive) return true;
+		if (p.alive) return false;
+		if (b.nextUp) return true;
+		if (p.nextUp) return false;
+		return BOSSES.values().stream().filter(x -> x == b || x == p).findFirst().get() == b;
+	}
+
+	private static void add(String name, String area, int sec) {
+		BOSSES.put(key(name), new Boss(name, area, sec));
+	}
+
+	private static String key(String name) {
+		return name.toLowerCase(Locale.ROOT).trim();
+	}
+
+	// Normalised text (small caps to ASCII, lower case).
+	private static final Pattern SPAWN = Pattern.compile("^\\[bosses\\] • (.+?) has spawned in the (.+?)!");
+	private static final Pattern SLAIN = Pattern.compile("^(.+?) has been slain!");
+
+	/** Returns true if the message was a boss line. original = un-normalised text, for display names. */
+	public static boolean onChat(String n, String original) {
+		n = n.replace("micheal", "michael");
+		Matcher m = SPAWN.matcher(n);
+		if (m.find()) {
+			Boss b = get(m.group(1), original, m.group(2));
+			if (!b.alive && b.since > 0) learn(b, (System.currentTimeMillis() - b.since) / 1000);
+			b.alive = true;
+			b.since = System.currentTimeMillis();
+			return true;
+		}
+		m = SLAIN.matcher(n);
+		if (m.find()) {
+			Boss b = BOSSES.get(key(m.group(1)));
+			if (b == null) return false; // only bosses we've seen spawn (avoids other "slain" lines)
+			b.alive = false;
+			b.since = System.currentTimeMillis();
+			return true;
+		}
+		if (n.startsWith("[bosses] • rewards:")) {
+			// Loot from a boss means you took part: counts toward "Kill N bosses" (estimate).
+			State.add(TaskType.BOSSES, 1);
+			return true;
+		}
+		return false;
+	}
+
+	private static Boss get(String normName, String original, String normArea) {
+		Boss b = BOSSES.get(key(normName));
+		if (b == null) {
+			String pretty = prettyFrom(original, normName);
+			b = new Boss(pretty, cap(normArea), 300);
+			BOSSES.put(key(normName), b);
+		}
+		Integer learned = State.saved.bossRespawnSec.get(key(normName));
+		if (learned != null) b.respawnSec = learned;
+		return b;
+	}
+
+	/** Smooths the learned respawn time; ignores odd gaps (restarts, being away). */
+	private static void learn(Boss b, long sec) {
+		if (sec < 30 || sec > 3 * b.respawnSec + 60) return;
+		b.respawnSec = (int) Math.round(b.respawnSec * 0.7 + sec * 0.3);
+		State.saved.bossRespawnSec.put(key(b.name), b.respawnSec);
+	}
+
+	private static String prettyFrom(String original, String normName) {
+		String o = original.replaceAll("§.", "");
+		int i = o.toLowerCase(Locale.ROOT).indexOf(normName);
+		return i >= 0 ? o.substring(i, i + normName.length()) : cap(normName);
+	}
+
+	private static String cap(String s) {
+		StringBuilder b = new StringBuilder();
+		for (String w : s.split(" ")) {
+			if (w.isEmpty()) continue;
+			if (b.length() > 0) b.append(' ');
+			b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+		}
+		return b.toString();
+	}
+
+	/** Known boss whose name appears in normalised text (also "michael"/"micheal"/"lucifer" alone). */
+	public static Boss find(String n) {
+		String t = n.replace("micheal", "michael");
+		for (Boss b : BOSSES.values()) if (t.contains(key(b.name))) return b;
+		for (Boss b : BOSSES.values()) {
+			String k = key(b.name);
+			String last = k.substring(k.lastIndexOf(' ') + 1);
+			if (k.startsWith("archangel ") && t.contains(last)) return b;
+		}
+		return null;
+	}
+
+	/** Exact countdown read from the floating timer at the spawn. */
+	public static void fromWorldTimer(Boss b, long leftSec, long now) {
+		b.alive = false;
+		b.since = now - (b.respawnSec - leftSec) * 1000;
+		if (b.partner != null) {
+			b.nextUp = true;
+			BOSSES.get(b.partner).nextUp = false;
+			BOSSES.get(b.partner).alive = false;
+		}
+	}
+
+	public static boolean areaShown(String area) {
+		for (String h : State.saved.hiddenBossAreas) if (h.equalsIgnoreCase(area)) return false;
+		return true;
+	}
+
+	public static void toggleArea(String area) {
+		if (areaShown(area)) State.saved.hiddenBossAreas.add(area);
+		else State.saved.hiddenBossAreas.removeIf(h -> h.equalsIgnoreCase(area));
+		State.save();
+	}
+
+	public static String mmss(long sec) {
+		if (sec < 0) sec = 0;
+		return String.format(Locale.ROOT, "%d:%02d", sec / 60, sec % 60);
+	}
+}

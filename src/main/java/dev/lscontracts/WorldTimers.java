@@ -1,0 +1,116 @@
+package dev.lscontracts;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Reads the floating boss timer text near boss spawns ("... spawning in 4m 12s").
+ * Only looks at entities the game already loaded around you. Read-only.
+ */
+public final class WorldTimers {
+	private WorldTimers() {}
+
+	private record Label(String text, Vec3 pos) {}
+
+	private static final Pattern CLOCK = Pattern.compile("(?:(\\d+):)?(\\d{1,2}):(\\d{2})");
+	private static final Pattern UNITS = Pattern.compile("(?:(\\d+)\\s*h\\w*\\s*)?(?:(\\d+)\\s*m\\w*\\s*)?(?:(\\d+)\\s*s\\w*)?");
+	private static final double PAIR_DIST_SQ = 16 * 16;
+	private static int tick;
+	/** Boss-related floating text already written to the log (once each, for checking the format). */
+	private static final java.util.Set<String> logged = new java.util.HashSet<>();
+
+	public static void tick(Minecraft mc) {
+		if (mc.level == null || mc.player == null || ++tick % 10 != 0) return;
+		List<Label> labels = new ArrayList<>();
+		for (Entity e : mc.level.entitiesForRendering()) {
+			Component c = null;
+			if (e instanceof Display.TextDisplay td) c = td.getText();
+			else if (e.hasCustomName()) c = e.getCustomName();
+			if (c == null) continue;
+			String n = Text.norm(c.getString());
+			if (n.isEmpty()) continue;
+			labels.add(new Label(n, e.position()));
+			// Only boss/spawn lines, never anything else (keeps names out of the log). Digits masked so it logs once.
+			if ((n.contains("spawn") || Bosses.find(n) != null) && logged.size() < 50 && logged.add(n.replaceAll("\\d", "#")))
+				LsContracts.LOG.info("[lscontracts] world label: {}", n);
+		}
+		long now = System.currentTimeMillis();
+		readBossBars(mc, now);
+		for (Label l : labels) {
+			int at = spawnWordAt(l.text);
+			if (at < 0) continue;
+			long left = seconds(l.text.substring(at));
+			if (left < 0) continue;
+			Bosses.Boss b = Bosses.find(l.text);
+			if (b == null) b = nearestBoss(labels, l);
+			if (b == null) continue;
+			Bosses.fromWorldTimer(b, left, now);
+		}
+	}
+
+	/** Boss bars at the top of the screen: health, and proof the boss is up. */
+	private static void readBossBars(Minecraft mc, long now) {
+		Bosses.HP.clear();
+		var events = ((dev.lscontracts.mixin.BossHealthOverlayAccessor) mc.gui.hud.getBossOverlay()).lscontracts$events();
+		for (var ev : events.values()) {
+			Bosses.Boss b = Bosses.find(Text.norm(ev.getName().getString()));
+			if (b == null) continue;
+			Bosses.HP.put(b, ev.getProgress());
+			// Bar is up but we missed the spawn line: it's alive. (Skip right after a kill, the bar lingers.)
+			if (!b.alive && now - b.since > 10_000) {
+				b.alive = true;
+				b.nextUp = false;
+				b.since = now;
+			}
+		}
+	}
+
+	private static int spawnWordAt(String n) {
+		for (String w : new String[] {"spawning in", "spawns in", "spawn in"}) {
+			int i = n.indexOf(w);
+			if (i >= 0) return i + w.length();
+		}
+		return -1;
+	}
+
+	/** "4:12", "1:04:12", "4m 12s", "12s", "5 minutes"; -1 if none. */
+	static long seconds(String s) {
+		Matcher m = CLOCK.matcher(s);
+		if (m.find()) {
+			long h = m.group(1) != null ? Long.parseLong(m.group(1)) : 0;
+			return h * 3600 + Long.parseLong(m.group(2)) * 60 + Long.parseLong(m.group(3));
+		}
+		m = UNITS.matcher(s);
+		while (m.find()) {
+			if (m.group(1) == null && m.group(2) == null && m.group(3) == null) continue;
+			long v = 0;
+			if (m.group(1) != null) v += Long.parseLong(m.group(1)) * 3600;
+			if (m.group(2) != null) v += Long.parseLong(m.group(2)) * 60;
+			if (m.group(3) != null) v += Long.parseLong(m.group(3));
+			return v;
+		}
+		return -1;
+	}
+
+	private static Bosses.Boss nearestBoss(List<Label> labels, Label timer) {
+		Bosses.Boss best = null;
+		double bestD = PAIR_DIST_SQ;
+		for (Label l : labels) {
+			Bosses.Boss b = Bosses.find(l.text);
+			if (b == null) continue;
+			double d = l.pos.distanceToSqr(timer.pos);
+			if (d <= bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		return best;
+	}
+}
