@@ -122,15 +122,16 @@ public final class Trackers {
 		// Same text again means the bar was only re-sent (the xp total did not move): not a new block.
 		if (n.equals(lastBarText)) return;
 		lastBarText = n;
+		// XP counts for contracts even from AFK mining stations.
+		State.add(TaskType.XP, Math.max(0, Text.num(m.group(1))));
+		State.exactSource.put(TaskType.XP, true);
 		BlockState broke = takeRecentBreak();
-		// AFK mining stations send "+XP" without you breaking anything: those don't count.
+		// AFK stations send "+XP" without you breaking anything: no block, no tool progress.
 		// (A break in the last 2s still counts, for tools that break several blocks at once.)
 		if (broke == null && tick - lastLocalBreakTick > 40) return;
 		State.add(TaskType.BLOCKS, 1);
 		countBlock(broke);
-		State.add(TaskType.XP, Math.max(0, Text.num(m.group(1))));
 		State.exactSource.put(TaskType.BLOCKS, true);
-		State.exactSource.put(TaskType.XP, true);
 		if (State.toolGoal > 0) State.toolLocal++;
 	}
 
