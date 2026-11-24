@@ -282,7 +282,11 @@ public final class Hud {
 				color = left <= 30 ? WARN : TEXT;
 				dot = left <= 30 ? WARN : 0xFF6B7280;
 			}
-			rows.add(new Row(ItemStack.EMPTY, stale && b.partner != null ? "Archangels" : b.name, value, "", color, -1, dot));
+			rows.add(new Row(ItemStack.EMPTY, (stale || b.whichUnknown) && b.partner != null ? "Archangels" : b.name, value, "", color, -1, dot));
+		}
+		if (now - WorldTimers.nearbyAt < 2000) {
+			long left = WorldTimers.nearbyLeft;
+			rows.add(new Row(ItemStack.EMPTY, "Nearby spawn", Bosses.mmss(left), "", left <= 30 ? WARN : TEXT, -1, left <= 30 ? WARN : 0xFF6B7280));
 		}
 		if (!rows.isEmpty()) out.add(new Card("bosses", "Bosses", "", ACC_BOSSES, new ItemStack(Items.CLOCK), rows));
 	}

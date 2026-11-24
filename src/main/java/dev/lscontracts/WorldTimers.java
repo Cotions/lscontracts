@@ -48,10 +48,46 @@ public final class WorldTimers {
 			if (at < 0) continue;
 			long left = seconds(l.text.substring(at));
 			if (left < 0) continue;
+			String spot = spotKey(mc, l.pos);
+			recentSpots.put(spot, now);
 			Bosses.Boss b = Bosses.find(l.text);
 			if (b == null) b = nearestBoss(labels, l);
-			if (b == null) continue;
-			Bosses.fromWorldTimer(b, left, now);
+			if (b != null) {
+				Bosses.fromWorldTimer(b, left, now);
+				continue;
+			}
+			String area = State.saved.timerSpots.get(spot);
+			if (area != null) {
+				Bosses.fromAreaTimer(area, left, now);
+			} else {
+				// Don't know whose timer this is yet: show it as "Nearby spawn" until a spawn message tells us.
+				nearbyLeft = left;
+				nearbyAt = now;
+			}
+		}
+	}
+
+	/** Timer spots seen recently (spot -> last seen ms). */
+	private static final java.util.Map<String, Long> recentSpots = new java.util.HashMap<>();
+	public static long nearbyLeft, nearbyAt;
+
+	private static String spotKey(Minecraft mc, Vec3 p) {
+		return mc.level.dimension() + "|" + Math.round(p.x) + "|" + Math.round(p.y) + "|" + Math.round(p.z);
+	}
+
+	/** A boss just spawned in this area: timer spots in view right now belong to it. */
+	public static void onSpawnMessage(String area) {
+		long now = System.currentTimeMillis();
+		boolean changed = false;
+		for (var e : recentSpots.entrySet()) {
+			if (now - e.getValue() < 30_000 && !area.equalsIgnoreCase(State.saved.timerSpots.get(e.getKey()))) {
+				State.saved.timerSpots.put(e.getKey(), area);
+				changed = true;
+			}
+		}
+		if (changed) {
+			nearbyAt = 0;
+			State.save();
 		}
 	}
 

@@ -57,6 +57,8 @@ public final class State {
 		/** Card spots set in the move screen: key -> {x, y, scale%}. Missing = default stack. */
 		public Map<String, int[]> cardPos = new java.util.HashMap<>();
 		public boolean showBossHp = true;
+		/** Floating boss timer spots -> boss area, learned when a boss spawns while you see the timer. */
+		public Map<String, String> timerSpots = new java.util.HashMap<>();
 
 		/** Your own player vaults as last seen: vault number -> items. */
 		public Map<Integer, List<VaultItem>> vaults = new java.util.TreeMap<>();
@@ -133,6 +135,7 @@ public final class State {
 		if (saved.pursuits == null) saved.pursuits = new ArrayList<>();
 		if (saved.hiddenBossAreas == null) saved.hiddenBossAreas = new ArrayList<>();
 		if (saved.bossRespawnSec == null) saved.bossRespawnSec = new java.util.HashMap<>();
+		if (saved.timerSpots == null) saved.timerSpots = new java.util.HashMap<>();
 		if (saved.cardPos == null) saved.cardPos = new java.util.HashMap<>();
 		if (saved.vaults == null) saved.vaults = new java.util.TreeMap<>();
 		if (saved.vaultsSeenAt == null) saved.vaultsSeenAt = new java.util.HashMap<>();

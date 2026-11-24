@@ -22,6 +22,8 @@ public final class Bosses {
 		public String partner;
 		/** For a pair: this one spawns next. */
 		public boolean nextUp;
+		/** Pair timer read from the world, but we can't tell which of the two it is. */
+		public boolean whichUnknown;
 
 		Boss(String name, String area, int respawnSec) {
 			this.name = name;
@@ -80,7 +82,15 @@ public final class Bosses {
 			Boss b = get(m.group(1), original, m.group(2));
 			if (!b.alive && b.since > 0) learn(b, (System.currentTimeMillis() - b.since) / 1000);
 			b.alive = true;
+			b.nextUp = false;
+			b.whichUnknown = false;
 			b.since = System.currentTimeMillis();
+			if (b.partner != null) {
+				Boss p = BOSSES.get(b.partner);
+				p.nextUp = false;
+				p.whichUnknown = false;
+			}
+			WorldTimers.onSpawnMessage(b.area);
 			return true;
 		}
 		m = SLAIN.matcher(n);
@@ -88,7 +98,17 @@ public final class Bosses {
 			Boss b = BOSSES.get(key(m.group(1)));
 			if (b == null) return false; // only bosses we've seen spawn (avoids other "slain" lines)
 			b.alive = false;
+			b.whichUnknown = false;
 			b.since = System.currentTimeMillis();
+			if (b.partner != null) {
+				// They take turns: the other one spawns next, timed from this kill.
+				Boss p = BOSSES.get(b.partner);
+				p.alive = false;
+				p.nextUp = true;
+				p.whichUnknown = false;
+				p.since = b.since;
+				b.nextUp = false;
+			}
 			return true;
 		}
 		if (n.startsWith("[bosses] • rewards:")) {
@@ -144,6 +164,21 @@ public final class Bosses {
 			if (k.startsWith("archangel ") && t.contains(last)) return b;
 		}
 		return null;
+	}
+
+	/** Timer at a spot we know belongs to this area (the floating text has no boss name). */
+	public static void fromAreaTimer(String area, long leftSec, long now) {
+		Boss pick = null, first = null;
+		for (Boss b : BOSSES.values()) {
+			if (!b.area.equalsIgnoreCase(area)) continue;
+			if (first == null) first = b;
+			if (b.nextUp) pick = b;
+		}
+		if (first == null) return;
+		boolean guessed = pick == null && first.partner != null;
+		if (pick == null) pick = first;
+		fromWorldTimer(pick, leftSec, now);
+		pick.whichUnknown = guessed;
 	}
 
 	/** Exact countdown read from the floating timer at the spawn. */
