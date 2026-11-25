@@ -39,7 +39,7 @@ public final class WorldTimers {
 			labels.add(new Label(n, e.position()));
 			// Only boss/spawn lines, never anything else (keeps names out of the log). Digits masked so it logs once.
 			if ((n.contains("spawn") || Bosses.find(n) != null) && logged.size() < 50 && logged.add(n.replaceAll("\\d", "#")))
-				LsContracts.LOG.info("[lscontracts] world label: {}", n);
+				LsContracts.LOG.info("[lscontracts] world label: {} (z={}, area={})", n, Math.round(e.getZ()), areaForZ(e.getZ()));
 		}
 		long now = System.currentTimeMillis();
 		readBossBars(mc, now);
@@ -56,8 +56,8 @@ public final class WorldTimers {
 				Bosses.fromWorldTimer(b, left, now);
 				continue;
 			}
-			String area = State.saved.timerSpots.get(spot);
-			if (area == null) area = areaFromDimension(mc);
+			// The four boss areas sit in one world, one after another along Z: the timer's position says whose it is.
+			String area = areaForZ(l.pos.z);
 			if (area != null) {
 				Bosses.fromAreaTimer(area, left, now);
 			} else {
@@ -66,6 +66,14 @@ public final class WorldTimers {
 				nearbyAt = now;
 			}
 		}
+	}
+
+	/** Boss area from Z in the shared boss world: Overworld < 350 <= Deepmines < 1050 <= Beach < 1950 <= Heaven. */
+	static String areaForZ(double z) {
+		if (z < 350) return "Overworld";
+		if (z < 1050) return "Deepmines";
+		if (z < 1950) return "Beach";
+		return "Heaven";
 	}
 
 	private static String lastDimLogged = "";
