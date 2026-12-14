@@ -26,7 +26,7 @@ public final class MenuReader {
 	private static boolean dirty;
 
 	public static void tick(Minecraft mc) {
-		Screen screen = mc.gui.screen();
+		Screen screen = Ui.screen(mc);
 		if (screen != lastScreen) {
 			if (dirty) {
 				State.save();
@@ -71,6 +71,7 @@ public final class MenuReader {
 		if (!anyItem) return; // menu not filled yet
 
 		List<Entry> target = kind == Kind.CONTRACTS ? State.saved.contracts : State.saved.pursuits;
+		for (Entry e : found) e.pursuit = kind == Kind.PURSUITS;
 		State.rebase(found);
 		if (!same(target, found)) {
 			target.clear();

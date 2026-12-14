@@ -7,7 +7,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Drag cards to move them, scroll over one to resize, right-click to put it back in the default stack. */
-public class HudEditScreen extends Screen {
+public class HudEditScreen extends LsScreen {
 	private final Screen parent;
 	private String dragging;
 	private double offX, offY;
@@ -86,13 +86,12 @@ public class HudEditScreen extends Screen {
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-		// No blur/dim: the HUD has to stay visible while you move it.
+	protected boolean dimBackground() {
+		return false; // No blur/dim: the HUD has to stay visible while you move it.
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-		super.extractRenderState(g, mouseX, mouseY, a);
+	protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		Hud.Placed hover = at(mouseX, mouseY);
 		for (Hud.Placed p : Hud.placed) {
 			int col = p == hover || p.key().equals(dragging) ? 0xFFFFFFFF : 0x80FFFFFF;
@@ -115,7 +114,7 @@ public class HudEditScreen extends Screen {
 	public void onClose() {
 		Hud.editing = false;
 		State.save();
-		this.minecraft.gui.setScreen(parent);
+		Ui.setScreen(this.minecraft, parent);
 	}
 
 	@Override

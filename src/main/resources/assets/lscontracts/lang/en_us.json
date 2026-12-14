@@ -5,5 +5,6 @@
   "key.lscontracts.toggle_hud": "Toggle contracts HUD",
   "key.lscontracts.settings": "HUD settings",
   "key.lscontracts.warps": "Warp menu (then 1-8)",
-  "key.lscontracts.vaults": "Vault search"
+  "key.lscontracts.vaults": "Vault search",
+  "key.lscontracts.clan_chat_open": "Open clan chat"
 }

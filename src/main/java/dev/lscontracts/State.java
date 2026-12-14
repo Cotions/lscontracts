@@ -34,6 +34,44 @@ public final class State {
 		public boolean silentContracts = true;
 		public boolean silentPursuits = true;
 
+		/** Smallest gap between two commands (ms). 0 = off. Stops "sending commands too fast" kicks. */
+		public int commandGapMs = 1000;
+		/** Clan chat switch on the chat screen, and the server command it sends. */
+		public boolean clanChatButton = true;
+		public String clanChatCommand = "clan c";
+		/** One message to the clan: "/cc <message>". */
+		public String clanChatSendCommand = "cc";
+
+		// On-screen alerts
+		public boolean alertDrops = true;
+		/** Flash your own mining finds at or below this chance (%). Server "RARE FIND" broadcasts about you always flash. */
+		public double alertDropPct = 0.003;
+		public boolean alertBossDrops = true;
+		/** Flash boss rewards at or below this chance (%). */
+		public double alertBossDropPct = 5;
+		public boolean alertBossSoon = true;
+		public int alertBossLeadSec = 15;
+		public boolean alertDeaths = true;
+		public boolean alertSound = true;
+		public boolean alertTreasure = true;
+
+		// Chat filter: hide other people's coinflips under these amounts (credits ☀ / lightcoins ¢).
+		public boolean filterCoinflips = true;
+		public long coinflipMinCredits = 2_000_000;
+		public long coinflipMinCoins = 100;
+		/** Rare find / crate lines for these items are hidden (yours too): too common to care. */
+		public boolean filterDrops = true;
+		public List<String> hiddenDrops = new ArrayList<>(List.of("Fortunate Rune", "Efficient Rune", "Greedy Rune", "Scholar Rune"));
+		// Pets: hide the floating pet, show it as a potion-style icon instead.
+		public boolean hidePets = true;
+		/** Hide "Relic Pet dug up X!" when X is in hiddenDrops or relicHidden. */
+		public boolean filterPetProcs = true;
+		public List<String> relicHidden = new ArrayList<>(List.of("Golden Axolotl Stone", "Golden Spider Stone", "Golden Rabbit Stone",
+				"Tier 2 Crystal", "Tier 3 Crystal", "Sunken Key"));
+		public boolean petBadge = true;
+		/** Your last deaths (time + what the server said). */
+		public List<Death> deaths = new ArrayList<>();
+
 		// HUD sections
 		public boolean showContracts = true;
 		public boolean showPursuits = true;
@@ -43,7 +81,21 @@ public final class State {
 
 		// Bosses
 		public List<String> hiddenBossAreas = new ArrayList<>();
+		/** Areas whose boss gets no "spawning soon" flash (timer still shown). */
+		public List<String> mutedBossAreas = new ArrayList<>();
 		public Map<String, Integer> bossRespawnSec = new java.util.HashMap<>();
+		/** Areas you auto-warp to when their boss is about to spawn (empty = auto warp off). */
+		public List<String> autoWarpAreas = new ArrayList<>();
+		/** Warp this many seconds before the spawn (0 = when it spawns). */
+		public int autoWarpLeadSec = 10;
+
+		// Chat
+		/** Say "gg" when a store purchase pays everyone who says GG a LightCoin. */
+		public boolean autoGG = true;
+		/** Suggest chat [tags] like [bal] while typing. */
+		public boolean chatTagSuggest = true;
+		/** Extra [tags] learned from your own messages (the server replaced them). */
+		public List<String> chatTagsLearned = new ArrayList<>();
 
 		// Daily reward reminder (alert only)
 		public boolean dailyAlert = true;
@@ -63,6 +115,11 @@ public final class State {
 		/** Your own player vaults as last seen: vault number -> items. */
 		public Map<Integer, List<VaultItem>> vaults = new java.util.TreeMap<>();
 		public Map<Integer, Long> vaultsSeenAt = new java.util.HashMap<>();
+	}
+
+	public static final class Death {
+		public long at;
+		public String text;
 	}
 
 	public static final class VaultItem {
@@ -85,6 +142,14 @@ public final class State {
 
 	public static long counter(TaskType t) {
 		return counters.get(t);
+	}
+
+	/** XP from blocks you broke yourself (AFK mining stations don't count toward clan pursuits). */
+	public static long xpMined;
+
+	/** Counter an entry's progress follows: pursuits' XP ignores AFK station XP, contracts' doesn't. */
+	public static long counterFor(Entry e) {
+		return e.pursuit && e.type == TaskType.XP ? xpMined : counter(e.type);
 	}
 
 	public static void add(TaskType t, long n) {
@@ -134,13 +199,24 @@ public final class State {
 		if (saved.contracts == null) saved.contracts = new ArrayList<>();
 		if (saved.pursuits == null) saved.pursuits = new ArrayList<>();
 		if (saved.hiddenBossAreas == null) saved.hiddenBossAreas = new ArrayList<>();
+		if (saved.mutedBossAreas == null) saved.mutedBossAreas = new ArrayList<>();
+		if (saved.autoWarpAreas == null) saved.autoWarpAreas = new ArrayList<>();
+		if (saved.chatTagsLearned == null) saved.chatTagsLearned = new ArrayList<>();
 		if (saved.bossRespawnSec == null) saved.bossRespawnSec = new java.util.HashMap<>();
 		if (saved.timerSpots == null) saved.timerSpots = new java.util.HashMap<>();
 		if (saved.cardPos == null) saved.cardPos = new java.util.HashMap<>();
 		if (saved.vaults == null) saved.vaults = new java.util.TreeMap<>();
 		if (saved.vaultsSeenAt == null) saved.vaultsSeenAt = new java.util.HashMap<>();
 		if (saved.warps == null) saved.warps = new ArrayList<>();
-		for (Entry e : saved.pursuits) if (e.known()) e.type = TaskType.guess(Text.norm(e.task));
+		if (saved.hiddenDrops == null) saved.hiddenDrops = new ArrayList<>();
+		if (saved.relicHidden == null) saved.relicHidden = new ArrayList<>();
+		if (saved.deaths == null) saved.deaths = new ArrayList<>();
+		if (saved.clanChatCommand == null || saved.clanChatCommand.isBlank()) saved.clanChatCommand = "clan c";
+		if (saved.clanChatSendCommand == null || saved.clanChatSendCommand.isBlank() || saved.clanChatSendCommand.equals("clan chat")) saved.clanChatSendCommand = "cc";
+		for (Entry e : saved.pursuits) {
+			e.pursuit = true;
+			if (e.known()) e.type = TaskType.guess(Text.norm(e.task));
+		}
 		rebase(saved.contracts);
 		rebase(saved.pursuits);
 	}
@@ -154,6 +230,6 @@ public final class State {
 	}
 
 	public static void rebase(List<Entry> list) {
-		for (Entry e : list) e.baseline = counter(e.type);
+		for (Entry e : list) e.baseline = counterFor(e);
 	}
 }

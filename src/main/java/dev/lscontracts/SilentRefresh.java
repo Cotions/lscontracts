@@ -18,6 +18,8 @@ public final class SilentRefresh {
 	private static final int DELAY_TICKS = 30; // let the server update first (1.5 s)
 	private static final int GIVE_UP_TICKS = 20 * 120; // stop waiting for a free moment after 2 min
 	private static final int OPEN_TIMEOUT = 100; // 5 s for the server to answer
+	/** Only refresh after no command (yours or anyone's) for this long, so we never stack up. */
+	private static final long QUIET_MS = 3000;
 
 	private static long tick;
 	private static long contractsDue = -1, pursuitsDue = -1, contractsAsked, pursuitsAsked;
@@ -29,6 +31,11 @@ public final class SilentRefresh {
 
 	private static long lastCombatTick = -100_000;
 
+	/** Reading contracts / pursuits in the background right now: true = contracts, false = pursuits, null = no. */
+	public static Boolean busy() {
+		return awaitingContracts;
+	}
+
 	public static void request(boolean contracts) {
 		if (contracts ? !State.saved.silentContracts : !State.saved.silentPursuits) return;
 		if (contracts) {
@@ -38,6 +45,11 @@ public final class SilentRefresh {
 			pursuitsDue = tick + DELAY_TICKS;
 			pursuitsAsked = tick;
 		}
+	}
+
+	/** Hit or hit something in the last 12 seconds (the server's combat tag). */
+	public static boolean inCombat() {
+		return tick - lastCombatTick <= 20 * 12;
 	}
 
 	/** Action bar "combat! 10 seconds remaining." keeps us from opening anything mid-fight. */
@@ -57,8 +69,8 @@ public final class SilentRefresh {
 		if (contractsDue >= 0 && tick - contractsAsked > GIVE_UP_TICKS) contractsDue = -1;
 		if (pursuitsDue >= 0 && tick - pursuitsAsked > GIVE_UP_TICKS) pursuitsDue = -1;
 
-		boolean free = mc.player != null && mc.getConnection() != null && mc.gui.screen() == null
-				&& mc.player.isAlive() && tick - lastCombatTick > 20 * 12;
+		boolean free = mc.player != null && mc.getConnection() != null && Ui.screen(mc) == null
+				&& mc.player.isAlive() && tick - lastCombatTick > 20 * 12 && CommandGate.quietFor(QUIET_MS);
 		if (!free) return;
 		if (contractsDue >= 0 && tick >= contractsDue) {
 			contractsDue = -1;
@@ -75,7 +87,7 @@ public final class SilentRefresh {
 		awaitingContracts = contracts;
 		awaitUntil = tick + OPEN_TIMEOUT;
 		silentId = -1;
-		mc.getConnection().sendCommand(cmd.startsWith("/") ? cmd.substring(1) : cmd);
+		CommandGate.send(cmd);
 	}
 
 	/** Called (main thread) when the server opens a menu. True = hide it, it's ours. */

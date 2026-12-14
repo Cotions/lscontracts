@@ -2,9 +2,18 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-version = project.mod_version
+version = "${project.mod_version}+${project.minecraft_version}"
 group = project.maven_group
 base { archivesName = project.archives_base_name }
+
+// Code that differs between Minecraft versions:
+//   src/mc26_1 or src/mc26_2 (26.2 and newer): open screen, boss bar.
+//   src/render26_1 (26.1 to 26.3) or src/render26_4 (26.4 and newer): drawing, sounds, chat suggestions.
+def mcMinor = project.minecraft_version.tokenize(".")[1] as int
+def mcVariant = mcMinor <= 1 ? "mc26_1" : "mc26_2"
+def renderVariant = mcMinor >= 4 ? "render26_4" : "render26_1"
+sourceSets.main.java.srcDir "src/${mcVariant}/java"
+sourceSets.main.java.srcDir "src/${renderVariant}/java"
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -14,8 +23,10 @@ dependencies {
 
 processResources {
 	def version = project.version
+	def mc = project.minecraft_version
 	inputs.property "version", version
-	filesMatching("fabric.mod.json") { expand "version": version }
+	inputs.property "minecraft_version", mc
+	filesMatching("fabric.mod.json") { expand "version": version, "minecraft_version": mc }
 }
 
 tasks.withType(JavaCompile).configureEach { it.options.release = 25 }

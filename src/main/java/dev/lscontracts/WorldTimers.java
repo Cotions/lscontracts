@@ -37,6 +37,10 @@ public final class WorldTimers {
 			String n = Text.norm(c.getString());
 			if (n.isEmpty()) continue;
 			labels.add(new Label(n, e.position()));
+			if (e.distanceToSqr(mc.player) < NEAR_SQ) {
+				Bosses.Boss nb = Bosses.find(n);
+				if (nb != null) markNear(nb.area);
+			}
 			// Only boss/spawn lines, never anything else (keeps names out of the log). Digits masked so it logs once.
 			if ((n.contains("spawn") || Bosses.find(n) != null) && logged.size() < 50 && logged.add(n.replaceAll("\\d", "#")))
 				LsContracts.LOG.info("[lscontracts] world label: {} (z={}, area={})", n, Math.round(e.getZ()), areaForZ(e.getZ()));
@@ -50,13 +54,17 @@ public final class WorldTimers {
 			if (left < 0) continue;
 			String spot = spotKey(mc, l.pos);
 			recentSpots.put(spot, now);
+			if (l.pos.distanceToSqr(mc.player.position()) < NEAR_SQ) {
+				String known = State.saved.timerSpots.get(spot);
+				markNear(known != null ? known : areaForZ(l.pos.z));
+			}
 			Bosses.Boss b = Bosses.find(l.text);
 			if (b == null) b = nearestBoss(labels, l);
 			if (b != null) {
 				Bosses.fromWorldTimer(b, left, now);
 				continue;
 			}
-			// The four boss areas sit in one world, one after another along Z: the timer's position says whose it is.
+			// The boss areas sit in one world, one after another along Z: the timer's position says whose it is.
 			String area = areaForZ(l.pos.z);
 			if (area != null) {
 				Bosses.fromAreaTimer(area, left, now);
@@ -68,12 +76,27 @@ public final class WorldTimers {
 		}
 	}
 
-	/** Boss area from Z in the shared boss world: Overworld < 350 <= Deepmines < 1050 <= Beach < 1950 <= Heaven. */
+	/** Boss area from Z in the shared boss world: Overworld < 350 <= Deepmines < 1050 <= Beach < 1950 <= Heaven < 3100 <= Volcano (~3870). */
 	static String areaForZ(double z) {
 		if (z < 350) return "Overworld";
 		if (z < 1050) return "Deepmines";
 		if (z < 1950) return "Beach";
-		return "Heaven";
+		if (z < 3100) return "Heaven";
+		return "Volcano";
+	}
+
+	private static final double NEAR_SQ = 80 * 80;
+	/** Boss area -> last time its timer, name or boss bar was right by you. */
+	private static final java.util.Map<String, Long> nearSeen = new java.util.HashMap<>();
+
+	private static void markNear(String area) {
+		if (area != null) nearSeen.put(area.toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis());
+	}
+
+	/** You're at this boss area (saw its timer, name or boss bar close by in the last 15 s). */
+	public static boolean nearArea(String area) {
+		Long t = nearSeen.get(area.toLowerCase(java.util.Locale.ROOT));
+		return t != null && System.currentTimeMillis() - t < 15_000;
 	}
 
 	private static String lastDimLogged = "";
@@ -120,11 +143,12 @@ public final class WorldTimers {
 	/** Boss bars at the top of the screen: health, and proof the boss is up. */
 	private static void readBossBars(Minecraft mc, long now) {
 		Bosses.HP.clear();
-		var events = ((dev.lscontracts.mixin.BossHealthOverlayAccessor) mc.gui.hud.getBossOverlay()).lscontracts$events();
+		var events = ((dev.lscontracts.mixin.BossHealthOverlayAccessor) Ui.bossOverlay(mc)).lscontracts$events();
 		for (var ev : events.values()) {
 			Bosses.Boss b = Bosses.find(Text.norm(ev.getName().getString()));
 			if (b == null) continue;
 			Bosses.HP.put(b, ev.getProgress());
+			markNear(b.area);
 			// Bar is up but we missed the spawn line: it's alive. (Skip right after a kill, the bar lingers.)
 			if (!b.alive && now - b.since > 10_000) {
 				b.alive = true;

@@ -39,7 +39,7 @@ public final class Daily {
 			s.dailyAlerted = true;
 			State.save();
 			bannerUntil = System.currentTimeMillis() + BANNER_MS;
-			mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.2f));
+			mc.getSoundManager().play(Gfx.uiSound(SoundEvents.NOTE_BLOCK_PLING, 1.2f));
 		}
 	}
 

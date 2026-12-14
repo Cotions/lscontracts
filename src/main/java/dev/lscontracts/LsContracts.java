@@ -17,7 +17,7 @@ public class LsContracts implements ClientModInitializer {
 	public static final String MOD_ID = "lscontracts";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
-	private static KeyMapping openContracts, openPursuits, toggleHud, settings, warps, vaults;
+	private static KeyMapping openContracts, openPursuits, toggleHud, settings, warps, vaults, clanChat;
 
 	@Override
 	public void onInitializeClient() {
@@ -25,25 +25,48 @@ public class LsContracts implements ClientModInitializer {
 
 		KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		openContracts = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.lscontracts.open_contracts", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, cat));
+				new KeyMapping("key.lscontracts.open_contracts", InputConstants.KEY_J, cat));
 		openPursuits = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.lscontracts.open_pursuits", InputConstants.Type.KEYBOARD, InputConstants.KEY_U, cat));
+				new KeyMapping("key.lscontracts.open_pursuits", InputConstants.KEY_U, cat));
 		toggleHud = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.lscontracts.toggle_hud", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, cat));
+				new KeyMapping("key.lscontracts.toggle_hud", InputConstants.KEY_H, cat));
 
 		settings = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.lscontracts.settings", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, cat));
+				new KeyMapping("key.lscontracts.settings", InputConstants.KEY_Y, cat));
 
 		warps = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.lscontracts.warps", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, cat));
+				new KeyMapping("key.lscontracts.warps", InputConstants.KEY_K, cat));
 
 		vaults = KeyMappingHelper.registerKeyMapping(
-				new KeyMapping("key.lscontracts.vaults", InputConstants.Type.KEYBOARD, InputConstants.KEY_V, cat));
+				new KeyMapping("key.lscontracts.vaults", InputConstants.KEY_V, cat));
+		// Opens the chat box aimed at your clan (T stays public).
+		clanChat = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.lscontracts.clan_chat_open", InputConstants.KEY_Z, cat));
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.CHAT.register(ChatTags::onSend);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(ClanChat::allowChat);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(Vaults::onCommand);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(ClanGuard::allow);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(CommandGate::allow);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(CommandGate::onSent);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(ClanChat::onCommand);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			ClanChat.onJoin();
+			Pets.onJoin();
+			CommandGate.reset();
+		});
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ClanChat::afterInit);
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(MenuScreen::afterInit);
 
 		ClientTickEvents.END_CLIENT_TICK.register(LsContracts::tick);
 		ClientReceiveMessageEvents.GAME.register(ChatWatcher::onGame);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), Hud::render);
+		ClientReceiveMessageEvents.ALLOW_GAME.register(ChatFilter::allow);
+		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), Hud::render);
+		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "alerts"), g -> {
+			if (LsContracts.onLightSkies()) {
+				Pets.render(g);
+				Alerts.render(g);
+			}
+		});
 	}
 
 	/** The mod only does anything while you're connected to LightSkies. */
@@ -55,9 +78,19 @@ public class LsContracts implements ClientModInitializer {
 	private static void tick(Minecraft mc) {
 		if (!onLightSkies()) {
 			// Swallow key presses so nothing fires later when you join LightSkies.
-			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud}) while (k.consumeClick()) {}
+			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud, clanChat}) while (k.consumeClick()) {}
 			return;
 		}
+		CommandGate.tick(mc);
+		ClanChat.tick();
+		ClanGuard.tick(mc);
+		ChatTags.tick(mc);
+		AutoGG.tick(mc);
+		AutoWarp.tick(mc);
+		Alerts.tick(mc);
+		Deaths.tick(mc);
+		MiningRate.tick();
+		Pets.tick(mc);
 		Trackers.tick(mc);
 		MenuReader.tick(mc);
 		SilentRefresh.tick(mc);
@@ -68,14 +101,15 @@ public class LsContracts implements ClientModInitializer {
 		while (openContracts.consumeClick()) send(mc, State.saved.contractsCommand);
 		while (openPursuits.consumeClick()) send(mc, State.saved.pursuitsCommand);
 		while (settings.consumeClick()) {
-			if (mc.gui.screen() == null) mc.gui.setScreen(new SettingsScreen());
+			if (Ui.screen(mc) == null) Ui.setScreen(mc, new SettingsScreen());
 		}
 		while (warps.consumeClick()) {
-			if (mc.gui.screen() == null) mc.gui.setScreen(new WarpScreen());
+			if (Ui.screen(mc) == null) Ui.setScreen(mc, new WarpScreen());
 		}
 		while (vaults.consumeClick()) {
-			if (mc.gui.screen() == null) mc.gui.setScreen(new VaultScreen());
+			if (Ui.screen(mc) == null) Ui.setScreen(mc, new VaultScreen());
 		}
+		while (clanChat.consumeClick()) ClanChat.openClanChat(mc);
 		while (toggleHud.consumeClick()) {
 			State.saved.hudVisible = !State.saved.hudVisible;
 			State.save();
@@ -84,7 +118,7 @@ public class LsContracts implements ClientModInitializer {
 
 	static void send(Minecraft mc, String command) {
 		ClientPacketListener conn = mc.getConnection();
-		if (conn == null || mc.player == null || mc.gui.screen() != null || command == null || command.isBlank()) return;
-		conn.sendCommand(command.startsWith("/") ? command.substring(1) : command);
+		if (conn == null || mc.player == null || Ui.screen(mc) != null || command == null || command.isBlank()) return;
+		CommandGate.send(command);
 	}
 }

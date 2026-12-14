@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
  * Search your own vaults (from what you've opened before), and see part-full stacks you could merge.
  * Clicking a result opens that vault with /pv N, same as typing it.
  */
-public class VaultScreen extends Screen {
+public class VaultScreen extends LsScreen {
 	private static final int ROW = 18;
 	private EditBox search;
 	private final List<Line> lines = new ArrayList<>();
@@ -100,8 +100,7 @@ public class VaultScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-		super.extractRenderState(g, mouseX, mouseY, a);
+	protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		g.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
 		int w = Math.min(320, this.width - 20), x = this.width / 2 - w / 2;
 		int rows = visibleRows();

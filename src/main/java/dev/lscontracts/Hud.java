@@ -2,7 +2,6 @@ package dev.lscontracts;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,7 +35,7 @@ public final class Hud {
 	private static int stickyWidth;
 	private static String stickyKey = "";
 
-	public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+	public static void render(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
 		State.Saved s = State.saved;
 		if (mc.player == null || !LsContracts.onLightSkies()) return;
@@ -247,7 +246,7 @@ public final class Hud {
 				rows.add(Row.text(typeIcon(e.type), e.type.label, "new", MUTED));
 				continue;
 			}
-			long cur = e.estimate(State.counter(e.type));
+			long cur = e.estimate(State.counterFor(e));
 			boolean est = cur != e.progress && !Boolean.TRUE.equals(State.exactSource.get(e.type));
 			String label = e.type == TaskType.OTHER ? e.task : e.type.label;
 			double ratio = (double) cur / e.goal;
@@ -297,6 +296,8 @@ public final class Hud {
 		String meta = hours > 0.02 ? Text.fmt(Math.round(State.sessionBlockTotal / hours)) + "/h" : "";
 		List<Row> rows = new ArrayList<>();
 		rows.add(Row.text(new ItemStack(Items.DIAMOND_PICKAXE), "Total", Text.fmt(State.sessionBlockTotal), TEXT));
+		long[] rate = MiningRate.perHour();
+		if (rate != null) rows.add(Row.text(new ItemStack(Items.CLOCK), "Last 5 min", Text.fmt(rate[0]) + "/h  " + Text.fmt(rate[1]) + " XP/h", TEXT));
 		State.sessionBlocks.entrySet().stream()
 				.sorted((a, b) -> a.getValue().equals(b.getValue()) ? a.getKey().compareTo(b.getKey()) : Long.compare(b.getValue(), a.getValue()))
 				.limit(Math.max(0, State.saved.blockTypesShown))

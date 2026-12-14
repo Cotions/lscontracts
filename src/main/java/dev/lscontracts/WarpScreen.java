@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
  * Small picker: press the warp key, then 1-8 (or click). Sends "/warp <name>" once, like typing it.
  * The list comes from the last time you opened the server's /warp menu.
  */
-public class WarpScreen extends Screen {
+public class WarpScreen extends LsScreen {
 	private static final int KEY_1 = 30, MAX = 8;
 
 	public WarpScreen() {
@@ -53,8 +53,7 @@ public class WarpScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-		super.extractRenderState(g, mouseX, mouseY, a);
+	protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		if (State.saved.warps.isEmpty()) {
 			g.centeredText(this.font, "No warps yet. Open /warp once so the list gets saved.", this.width / 2, this.height / 2, 0xFFE8EAED);
 		} else {

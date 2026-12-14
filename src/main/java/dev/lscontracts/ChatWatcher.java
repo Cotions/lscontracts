@@ -12,6 +12,8 @@ public final class ChatWatcher {
 	// Messages are normalised first (small caps to ASCII, lower case).
 	private static final Pattern FOUND = Pattern.compile("^\\[lightskies\\] • you have found an? (\\w+) contract");
 	private static final Pattern DONE = Pattern.compile("^\\[lightskies\\] • you have completed an? (\\w+) contract");
+	/** Tool passive loot: "Buried treasure! 1x Rare Key, ... +5☀ +20 XP", "Heavenly offering! ...". */
+	private static final Pattern TOOL_PROC = Pattern.compile("^\\[lightskies\\] • [a-z' ]{3,30}! .*\\+[\\d,.]+[kmb]?☀ \\+[\\d,.]+[kmb]? xp");
 	private static final Pattern PURSUIT = Pattern.compile("^\\[clan pursuit\\] • you completed a clan pursuit and earned \\+(\\d+)");
 
 	public static void onGame(Component message, boolean overlay) {
@@ -24,12 +26,20 @@ public final class ChatWatcher {
 		// Some setups prefix a timestamp like "[23:41:29] ".
 		n = n.replaceFirst("^\\[\\d{1,2}:\\d{2}(:\\d{2})?\\] ", "");
 
+		if (ClanChat.onChat(n)) return;
+		Pets.onChat(n);
+		AutoGG.onChat(n);
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		ChatTags.onChat(n, mc.player != null ? mc.player.getName().getString() : null);
+		Alerts.onChat(n, message.getString());
+		Deaths.onChat(n, message.getString());
 		if (Bosses.onChat(n, message.getString())) return;
 		Daily.onChat(n);
 
-		if (n.startsWith("[lightskies] • buried treasure!")) {
-			// Tool passive (e.g. Marks The Spot) paid out. Skipped if the spawn popup already reset it.
-			Trackers.toolProc(false);
+		if (TOOL_PROC.matcher(n).find()) {
+			// Tool passive (Buried treasure, Heavenly offering...) paid out. One flash even if the counter also reset.
+			Trackers.procName = n.substring(n.indexOf("• ") + 2, n.indexOf('!'));
+			Trackers.toolProc(true);
 			return;
 		}
 
@@ -69,7 +79,7 @@ public final class ChatWatcher {
 		double bestScore = -1;
 		for (Entry e : list) {
 			if (type != null && e.type != type) continue;
-			double score = e.ratio(State.counter(e.type));
+			double score = e.ratio(State.counterFor(e));
 			if (!e.known()) score = -0.5; // placeholders last
 			String r = e.rewards.replaceAll("[^0-9a-z+ ]", " ").replaceAll("\\s+", " ").trim();
 			if (!r.isEmpty() && !h.isEmpty() && (h.contains(r) || firstToken(h).equals(firstToken(r)))) score += 10;

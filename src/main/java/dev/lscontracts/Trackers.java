@@ -89,16 +89,32 @@ public final class Trackers {
 	 */
 	public static void toolProc(boolean popup) {
 		if (!popup && tick - lastProcTick < 1200) return;
+		// Title + subtitle (+ chat, + lore reset) can all announce one treasure: flash once.
+		if (tick - lastProcTick > 200 && State.saved.alertTreasure) Alerts.flash(procTitle(), "Your tool's passive just went off", Alerts.GREEN);
 		lastProcTick = tick;
 		State.toolBase = 0;
 		State.toolLocal = 0;
 	}
+
+	/** Passive name from the last loot chat line ("heavenly offering"), used for the flash title. */
+	public static String procName;
+
+	private static String procTitle() {
+		String p = procName != null ? procName : State.toolLabel;
+		return p == null || p.isBlank() ? "BURIED TREASURE!" : p.toUpperCase(java.util.Locale.ROOT) + "!";
+	}
+
+	private static final java.util.Set<String> titlesLogged = new java.util.HashSet<>();
 
 	/** Titles and subtitles: only used to spot the treasure popup. */
 	public static void onTitle(String kind, String text) {
 		if (!LsContracts.onLightSkies()) return;
 		String n = Text.norm(text);
 		logShape(kind, n);
+		// Server popups only (no chat): log each new shape once so the treasure popup's wording can be checked.
+		if (!n.isEmpty() && titlesLogged.size() < 100 && titlesLogged.add(kind + n.replaceAll("\\d", "#")))
+			LsContracts.LOG.info("[lscontracts] {}: {}", kind, n);
+		Deaths.onBar(text);
 		if (n.contains("treasure")) toolProc(true);
 	}
 
@@ -114,6 +130,7 @@ public final class Trackers {
 		if (!LsContracts.onLightSkies()) return;
 		String n = Text.norm(text);
 		logShape("action bar", n);
+		Deaths.onBar(text);
 		SilentRefresh.onActionBar(n);
 		if (n.contains("treasure")) toolProc(true);
 		java.util.regex.Matcher m = MINE_BAR.matcher(n);
@@ -122,13 +139,15 @@ public final class Trackers {
 		// Same text again means the bar was only re-sent (the xp total did not move): not a new block.
 		if (n.equals(lastBarText)) return;
 		lastBarText = n;
-		// XP counts for contracts even from AFK mining stations.
-		State.add(TaskType.XP, Math.max(0, Text.num(m.group(1))));
+		// XP counts for contracts even from AFK mining stations (not for clan pursuits: see xpMined below).
+		long xp = Math.max(0, Text.num(m.group(1)));
+		State.add(TaskType.XP, xp);
 		State.exactSource.put(TaskType.XP, true);
 		BlockState broke = takeRecentBreak();
 		// AFK stations send "+XP" without you breaking anything: no block, no tool progress.
 		// (A break in the last 2s still counts, for tools that break several blocks at once.)
 		if (broke == null && tick - lastLocalBreakTick > 40) return;
+		State.xpMined += xp;
 		State.add(TaskType.BLOCKS, 1);
 		countBlock(broke);
 		State.exactSource.put(TaskType.BLOCKS, true);
@@ -174,6 +193,8 @@ public final class Trackers {
 	}
 
 	// ---------- held tool lore ("Progress: 440/2k") ----------
+	/** Held tool name + goal, so switching tools isn't mistaken for the counter resetting. */
+	private static String lastToolKey;
 	private static void readTool(Minecraft mc) {
 		ItemStack held = mc.player.getMainHandItem();
 		State.toolLabel = null;
@@ -190,10 +211,18 @@ public final class Trackers {
 			if (n.startsWith("progress:")) {
 				long[] f = Text.fraction(n);
 				if (f == null) continue;
+				String key = held.getHoverName().getString() + "|" + f[1];
 				if (f[0] != State.toolProgress) { // server updated the lore: trust it again
+					// Same tool, counter went back down: the passive fired (treasure chest etc.).
+					if (key.equals(lastToolKey) && State.toolProgress > 0 && f[0] < State.toolProgress) {
+						State.toolLabel = passive != null ? passive : held.getHoverName().getString();
+						LsContracts.LOG.info("[lscontracts] tool passive fired ({} -> {} of {})", State.toolProgress, f[0], f[1]);
+						toolProc(true);
+					}
 					State.toolLocal = 0;
 					State.toolBase = -1;
 				}
+				lastToolKey = key;
 				State.toolProgress = f[0];
 				State.toolGoal = f[1];
 				State.toolLabel = passive != null ? passive : held.getHoverName().getString();

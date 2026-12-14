@@ -15,6 +15,8 @@ public class Entry {
 
 	/** Local counter value when progress was synced. Not saved: reset on load. */
 	public transient long baseline;
+	/** In the clan pursuits list (AFK station XP doesn't count there). */
+	public transient boolean pursuit;
 
 	public boolean known() {
 		return progress >= 0 && goal > 0;

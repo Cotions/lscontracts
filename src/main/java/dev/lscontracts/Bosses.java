@@ -37,12 +37,16 @@ public final class Bosses {
 	/** Health (0..1) from the boss bar at the top of the screen, while you're near a boss. */
 	public static final Map<Boss, Float> HP = new java.util.HashMap<>();
 
+	/** Built-in respawn times, by key. */
+	private static final Map<String, Integer> DEFAULTS = new java.util.HashMap<>();
+
 	static {
 		add("Witch Queen", "Overworld", 120);
-		add("Sunken Admiral", "Beach", 300);
 		add("Black Widow", "Deepmines", 180);
+		add("Sunken Admiral", "Beach", 300);
 		add("Archangel Michael", "Heaven", 300);
 		add("Archangel Lucifer", "Heaven", 300);
+		add("Fire Dragon", "Volcano", 600);
 		pair("Archangel Michael", "Archangel Lucifer");
 	}
 
@@ -64,6 +68,7 @@ public final class Bosses {
 
 	private static void add(String name, String area, int sec) {
 		BOSSES.put(key(name), new Boss(name, area, sec));
+		DEFAULTS.put(key(name), sec);
 	}
 
 	private static String key(String name) {
@@ -126,14 +131,17 @@ public final class Bosses {
 			b = new Boss(pretty, cap(normArea), 300);
 			BOSSES.put(key(normName), b);
 		}
+		// Built-in bosses keep their known timer; saved learned times only fill in for new bosses.
 		Integer learned = State.saved.bossRespawnSec.get(key(normName));
-		if (learned != null) b.respawnSec = learned;
+		if (learned != null && !DEFAULTS.containsKey(key(normName))) b.respawnSec = learned;
 		return b;
 	}
 
-	/** Smooths the learned respawn time; ignores odd gaps (restarts, being away). */
+	/** Smooths the learned respawn time; ignores odd gaps (restarts, missed spawns, being away). */
 	private static void learn(Boss b, long sec) {
-		if (sec < 30 || sec > 3 * b.respawnSec + 60) return;
+		Integer def = DEFAULTS.get(key(b.name));
+		int ref = def != null ? def : b.respawnSec;
+		if (sec < ref * 0.85 || sec > ref * 1.15) return;
 		b.respawnSec = (int) Math.round(b.respawnSec * 0.7 + sec * 0.3);
 		State.saved.bossRespawnSec.put(key(b.name), b.respawnSec);
 	}
@@ -200,6 +208,18 @@ public final class Bosses {
 	public static void toggleArea(String area) {
 		if (areaShown(area)) State.saved.hiddenBossAreas.add(area);
 		else State.saved.hiddenBossAreas.removeIf(h -> h.equalsIgnoreCase(area));
+		State.save();
+	}
+
+	/** "Spawning soon" flash for this area's boss. */
+	public static boolean alertOn(String area) {
+		for (String h : State.saved.mutedBossAreas) if (h.equalsIgnoreCase(area)) return false;
+		return true;
+	}
+
+	public static void toggleAlert(String area) {
+		if (alertOn(area)) State.saved.mutedBossAreas.add(area);
+		else State.saved.mutedBossAreas.removeIf(h -> h.equalsIgnoreCase(area));
 		State.save();
 	}
 
