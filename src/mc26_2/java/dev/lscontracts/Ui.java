@@ -19,4 +19,9 @@ public final class Ui {
 	public static BossHealthOverlay bossOverlay(Minecraft mc) {
 		return mc.gui.hud.getBossOverlay();
 	}
+
+	/** The game's main frame (for screenshots). */
+	public static com.mojang.blaze3d.pipeline.RenderTarget mainTarget(Minecraft mc) {
+		return mc.gameRenderer.mainRenderTarget();
+	}
 }

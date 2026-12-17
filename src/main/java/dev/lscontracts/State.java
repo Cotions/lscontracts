@@ -69,8 +69,26 @@ public final class State {
 		public List<String> relicHidden = new ArrayList<>(List.of("Golden Axolotl Stone", "Golden Spider Stone", "Golden Rabbit Stone",
 				"Tier 2 Crystal", "Tier 3 Crystal", "Sunken Key"));
 		public boolean petBadge = true;
+		/** Pet from the last "You equipped X!" line, lowercase ("" = not seen yet). */
+		public String petName = "";
+		public boolean petEquipped = true;
 		/** Your last deaths (time + what the server said). */
 		public List<Death> deaths = new ArrayList<>();
+
+		// AFK watch
+		/** Your PvP as the server last said: "on", "off" or "" (not seen yet). */
+		public String pvp = "";
+		/** Screenshots + who was near when something hits you while standing still. */
+		public boolean afkShots = true;
+		public boolean afkShotsPvpOffOnly = true;
+		/** Rolling video while AFK; a hit saves ~30 s before + 15 s after (needs ffmpeg). */
+		public boolean afkVideo = true;
+		/** After a hit, turn the camera to the top suspect for ~3 s, then back. */
+		public boolean afkTurnToSuspect = true;
+		/** Summary of what you got while AFK, when you come back. */
+		public boolean afkSummary = true;
+		public int afkSessionMinutes = 2;
+		public List<AfkEntry> afkLog = new ArrayList<>();
 
 		// HUD sections
 		public boolean showContracts = true;
@@ -120,6 +138,16 @@ public final class State {
 	public static final class Death {
 		public long at;
 		public String text;
+	}
+
+	public static final class AfkEntry {
+		public long at;
+		/** "hit" or "session". */
+		public String kind;
+		public String title;
+		public List<String> lines = new ArrayList<>();
+		/** Screenshot file names (in .minecraft/screenshots). */
+		public List<String> shots = new ArrayList<>();
 	}
 
 	public static final class VaultItem {
@@ -201,6 +229,7 @@ public final class State {
 		if (saved.hiddenBossAreas == null) saved.hiddenBossAreas = new ArrayList<>();
 		if (saved.mutedBossAreas == null) saved.mutedBossAreas = new ArrayList<>();
 		if (saved.autoWarpAreas == null) saved.autoWarpAreas = new ArrayList<>();
+		if (saved.petName == null) saved.petName = "";
 		if (saved.chatTagsLearned == null) saved.chatTagsLearned = new ArrayList<>();
 		if (saved.bossRespawnSec == null) saved.bossRespawnSec = new java.util.HashMap<>();
 		if (saved.timerSpots == null) saved.timerSpots = new java.util.HashMap<>();
@@ -211,6 +240,9 @@ public final class State {
 		if (saved.hiddenDrops == null) saved.hiddenDrops = new ArrayList<>();
 		if (saved.relicHidden == null) saved.relicHidden = new ArrayList<>();
 		if (saved.deaths == null) saved.deaths = new ArrayList<>();
+		if (saved.afkLog == null) saved.afkLog = new ArrayList<>();
+		if (saved.pvp == null) saved.pvp = "";
+		if (saved.afkSessionMinutes <= 0) saved.afkSessionMinutes = 2;
 		if (saved.clanChatCommand == null || saved.clanChatCommand.isBlank()) saved.clanChatCommand = "clan c";
 		if (saved.clanChatSendCommand == null || saved.clanChatSendCommand.isBlank() || saved.clanChatSendCommand.equals("clan chat")) saved.clanChatSendCommand = "cc";
 		for (Entry e : saved.pursuits) {

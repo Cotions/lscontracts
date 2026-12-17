@@ -27,6 +27,7 @@ public final class ChatFilter {
 	public static boolean allow(Component message, boolean overlay) {
 		if (overlay || !LsContracts.onLightSkies()) return true;
 		String n = Text.norm(message.getString()).replaceFirst("^\\[\\d{1,2}:\\d{2}(:\\d{2})?\\] ", "");
+		AfkWatch.onChat(n);
 		if (ClanChat.onHelp(n)) return false;
 		if (State.saved.filterDrops && onlyHiddenDrops(n)) return false;
 		if (State.saved.filterPetProcs) {

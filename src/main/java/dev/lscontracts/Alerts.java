@@ -87,7 +87,9 @@ public final class Alerts {
 				return;
 			}
 			m = RARE_FIND.matcher(o);
-			if (m.find() && m.group(1).equalsIgnoreCase(me)) {
+			// Your boss loot already flashes as BOSS DROP (from the Rewards line): don't flash it twice.
+			boolean bossLoot = s.alertBossDrops && Bosses.isBossLoot(n);
+			if (m.find() && m.group(1).equalsIgnoreCase(me) && !bossLoot) {
 				drop("RARE FIND!", m.group(2), parse(m.group(4)));
 				return;
 			}

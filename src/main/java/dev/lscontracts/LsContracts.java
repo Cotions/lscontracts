@@ -46,16 +46,18 @@ public class LsContracts implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(ClanChat::allowChat);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(Vaults::onCommand);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(ClanGuard::allow);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(ClanChat::allowCommand);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(CommandGate::allow);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(CommandGate::onSent);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(ClanChat::onCommand);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			ClanChat.onJoin();
 			Pets.onJoin();
+			AfkWatch.onJoin();
 			CommandGate.reset();
 		});
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ClanChat::afterInit);
-		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(MenuScreen::afterInit);
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ConfigScreen::afterInit);
 
 		ClientTickEvents.END_CLIENT_TICK.register(LsContracts::tick);
 		ClientReceiveMessageEvents.GAME.register(ChatWatcher::onGame);
@@ -65,6 +67,7 @@ public class LsContracts implements ClientModInitializer {
 			if (LsContracts.onLightSkies()) {
 				Pets.render(g);
 				Alerts.render(g);
+				AfkRecorder.render(g);
 			}
 		});
 	}
@@ -79,6 +82,7 @@ public class LsContracts implements ClientModInitializer {
 		if (!onLightSkies()) {
 			// Swallow key presses so nothing fires later when you join LightSkies.
 			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud, clanChat}) while (k.consumeClick()) {}
+			AfkRecorder.tick(mc, false);
 			return;
 		}
 		CommandGate.tick(mc);
@@ -89,6 +93,7 @@ public class LsContracts implements ClientModInitializer {
 		AutoWarp.tick(mc);
 		Alerts.tick(mc);
 		Deaths.tick(mc);
+		AfkWatch.tick(mc);
 		MiningRate.tick();
 		Pets.tick(mc);
 		Trackers.tick(mc);
@@ -101,7 +106,7 @@ public class LsContracts implements ClientModInitializer {
 		while (openContracts.consumeClick()) send(mc, State.saved.contractsCommand);
 		while (openPursuits.consumeClick()) send(mc, State.saved.pursuitsCommand);
 		while (settings.consumeClick()) {
-			if (Ui.screen(mc) == null) Ui.setScreen(mc, new SettingsScreen());
+			if (Ui.screen(mc) == null) Ui.setScreen(mc, new ConfigScreen(null));
 		}
 		while (warps.consumeClick()) {
 			if (Ui.screen(mc) == null) Ui.setScreen(mc, new WarpScreen());

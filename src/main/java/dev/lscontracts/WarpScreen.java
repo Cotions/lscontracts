@@ -13,7 +13,13 @@ import net.minecraft.network.chat.Component;
  * The list comes from the last time you opened the server's /warp menu.
  */
 public class WarpScreen extends LsScreen {
-	private static final int KEY_1 = 30, MAX = 8;
+	private static final int MAX = 8;
+	/** Number keys 1-8. Minecraft's own constants: the raw numbers changed in 26.3. */
+	private static final int[] NUMBER_KEYS = {
+			com.mojang.blaze3d.platform.InputConstants.KEY_1, com.mojang.blaze3d.platform.InputConstants.KEY_2,
+			com.mojang.blaze3d.platform.InputConstants.KEY_3, com.mojang.blaze3d.platform.InputConstants.KEY_4,
+			com.mojang.blaze3d.platform.InputConstants.KEY_5, com.mojang.blaze3d.platform.InputConstants.KEY_6,
+			com.mojang.blaze3d.platform.InputConstants.KEY_7, com.mojang.blaze3d.platform.InputConstants.KEY_8};
 
 	public WarpScreen() {
 		super(Component.literal("Warps"));
@@ -45,9 +51,11 @@ public class WarpScreen extends LsScreen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		int k = event.key();
-		if (k >= KEY_1 && k < KEY_1 + MAX) {
-			go(k - KEY_1);
-			return true;
+		for (int i = 0; i < NUMBER_KEYS.length; i++) {
+			if (k == NUMBER_KEYS[i]) {
+				go(i);
+				return true;
+			}
 		}
 		return super.keyPressed(event);
 	}

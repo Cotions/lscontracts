@@ -15,8 +15,9 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * LightSkies pets are floating item displays with a name label ("Relic Pet [Tier 9]") riding them.
- * Finds yours (the pet closest to you, and closer to you than to anyone else),
- * stops every pet from being drawn, and shows it as a potion-style icon.
+ * Yours is the one you last equipped ("You equipped Relic Pet!", remembered between restarts);
+ * if several players have that pet out, the closest one to you.
+ * Stops every pet from being drawn and shows yours as a potion-style icon.
  * Only changes what your client draws.
  */
 public final class Pets {
@@ -24,7 +25,7 @@ public final class Pets {
 	private static final Pattern TIER = Pattern.compile("(?i)\\[tier\\s*(\\d+)\\]");
 	private static final Pattern EQUIPPED = Pattern.compile("^\\[lightskies\\] • you equipped (.+?)!$");
 	private static final Identifier BG = Identifier.withDefaultNamespace("hud/effect_background");
-	/** Your pet follows you, so it stays within a few blocks. */
+	/** Used only before the mod has seen you equip a pet: your pet follows you, so it stays within a few blocks. */
 	private static final double OWN_RANGE_SQ = 8 * 8;
 	/** Pets float right next to their owner. */
 	private static final double NEAR_PLAYER_SQ = 3 * 3;
@@ -34,7 +35,6 @@ public final class Pets {
 	private static ItemStack ownStack = ItemStack.EMPTY;
 	private static String ownName = "";
 	private static String tier = "";
-	private static boolean equipped;
 
 	private Pets() {}
 
@@ -42,37 +42,53 @@ public final class Pets {
 		ALL.clear();
 		ownId = -1;
 		if (mc.level == null || mc.player == null) return;
+		String want = State.saved.petName;
 		Entity best = null;
-		double bestD = OWN_RANGE_SQ;
+		double bestD = want.isEmpty() ? OWN_RANGE_SQ : Double.MAX_VALUE;
 		var players = mc.level.players();
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (!(e instanceof Display.ItemDisplay d) || !isPet(d, players)) continue;
 			ALL.add(e.getId());
+			if (!State.saved.petEquipped) continue;
 			double mine = e.distanceToSqr(mc.player);
 			if (mine >= bestD) continue;
+			if (!want.isEmpty()) {
+				if (baseName(d).equals(want)) { best = e; bestD = mine; }
+				continue;
+			}
+			// Never seen you equip one yet: guess the pet nearest you.
 			boolean closerToOther = false;
-			for (Player p : mc.level.players()) {
+			for (Player p : players) {
 				if (p != mc.player && e.distanceToSqr(p) < mine) { closerToOther = true; break; }
 			}
 			if (!closerToOther) { best = e; bestD = mine; }
 		}
 		logNearby(mc, best);
-		if (best != null) {
-			ownId = best.getId();
-			ItemStack s = ((Display.ItemDisplay) best).getItemStack();
-			if (!ItemStack.isSameItemSameComponents(s, ownStack)) {
-				ownStack = s.copy();
-				String name = strip(s.getHoverName().getString());
-				if (!PET_NAME.matcher(name).find()) {
-					String l = label(best);
-					if (!l.isEmpty()) name = l;
-				}
-				Matcher m = TIER.matcher(name);
-				tier = m.find() ? m.group(1) : "";
-				ownName = name.replaceAll("(?i)\\s*\\[tier\\s*\\d+\\]", "").trim();
-			}
-			equipped = true;
+		if (best == null) return; // keep the last look while your pet is out of sight
+		ownId = best.getId();
+		ItemStack s = ((Display.ItemDisplay) best).getItemStack();
+		if (!ItemStack.isSameItemSameComponents(s, ownStack)) {
+			ownStack = s.copy();
+			String name = displayName((Display.ItemDisplay) best);
+			Matcher m = TIER.matcher(name);
+			tier = m.find() ? m.group(1) : "";
+			ownName = name.replaceAll("(?i)\\s*\\[tier\\s*\\d+\\]", "").trim();
 		}
+	}
+
+	/** "Relic Pet [Tier 9]": the item name, or the label riding it if the item isn't named like a pet. */
+	private static String displayName(Display.ItemDisplay d) {
+		String name = strip(d.getItemStack().getHoverName().getString());
+		if (!PET_NAME.matcher(name).find()) {
+			String l = label(d);
+			if (!l.isEmpty()) name = l;
+		}
+		return name;
+	}
+
+	/** "relic pet": lowercase, no tier, to compare with the equip message. */
+	private static String baseName(Display.ItemDisplay d) {
+		return displayName(d).replaceAll("(?i)\\s*\\[tier\\s*\\d+\\]", "").trim().toLowerCase(java.util.Locale.ROOT);
 	}
 
 	/**
@@ -125,22 +141,23 @@ public final class Pets {
 	/** n is the normalized chat line. */
 	public static void onChat(String n) {
 		if (n.startsWith("[lightskies] • you unequipped your pet")) {
-			equipped = false;
+			State.saved.petEquipped = false;
 			ownStack = ItemStack.EMPTY;
+			State.save();
 			return;
 		}
 		Matcher m = EQUIPPED.matcher(n);
-		if (m.find()) {
-			equipped = true;
+		if (m.find() && PET_NAME.matcher(m.group(1)).find()) {
+			State.saved.petName = m.group(1).replaceAll("(?i)\\s*\\[tier\\s*\\d+\\]", "").trim();
+			State.saved.petEquipped = true;
 			ownStack = ItemStack.EMPTY; // pick up the new one's look on the next scan
 			lastLogged = -1;
 			lastScanLog = 0;
+			State.save();
 		}
 	}
 
 	public static void onJoin() {
-		equipped = false;
-		ownStack = ItemStack.EMPTY;
 		ALL.clear();
 		ownId = -1;
 	}
@@ -157,7 +174,7 @@ public final class Pets {
 	/** Potion-style icon in the top-right, placed after your good effects. */
 	public static void render(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!State.saved.petBadge || !equipped || ownStack.isEmpty() || mc.player == null) return;
+		if (!State.saved.petBadge || !State.saved.petEquipped || ownStack.isEmpty() || mc.player == null) return;
 		if (Ui.screen(mc) != null && Ui.screen(mc).showsActiveEffects()) return;
 		int good = 0;
 		for (MobEffectInstance i : mc.player.getActiveEffects()) {

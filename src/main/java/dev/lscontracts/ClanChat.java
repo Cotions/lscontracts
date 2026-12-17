@@ -21,9 +21,10 @@ import net.minecraft.network.chat.Component;
  *  - A Clan / Public button sits at the very start of the chat line; clicking it adds or
  *    removes "/cc " in front of what you typed.
  *
- * The server also has a sticky clan mode (/clan c) that it remembers between logins. While it's on,
- * "/cc <message>" doesn't go through and normal chat goes to the clan. We watch where your own
- * messages come back; when sticky mode turns out to be on, we turn it off once and re-send.
+ * The server also has a sticky clan mode ("/cc" alone or /clan c) that it remembers between logins.
+ * While it's on, normal chat goes to the clan and "/cc <message>" doesn't go through. The mod never
+ * turns that mode off by itself (only the button does, when you click it). While it's on, a
+ * "/cc <message>" is sent as normal chat instead, which the server puts in clan chat.
  */
 public final class ClanChat {
 	private ClanChat() {}
@@ -41,33 +42,47 @@ public final class ClanChat {
 	private static long clanEchoAt;
 	private static String plainEcho;
 	private static long plainEchoAt;
-	private static String resendClan, resendPublic;
-	/** True while we re-send, so the re-send isn't retried again. */
-	private static boolean retrying;
+	private static String resendClan;
 
 	private static String prefix() {
 		return "/" + State.saved.clanChatSendCommand + " ";
 	}
 
-	/** Clan chat key: open the chat box with "/cc " typed. */
+	/** Clan chat key: open the chat box with "/cc " typed (empty if the server's clan mode is on). */
 	public static void openClanChat(Minecraft mc) {
-		Ui.setScreen(mc, new ChatScreen(prefix(), false));
+		Ui.setScreen(mc, new ChatScreen(Boolean.TRUE.equals(serverOn) ? "" : prefix(), false));
 	}
 
-	/** ClientSendMessageEvents.ALLOW_CHAT (normal, public messages). */
+	/** ClientSendMessageEvents.ALLOW_CHAT (normal messages). Never blocked: in clan mode they go to the clan. */
 	public static boolean allowChat(String message) {
 		if (!LsContracts.onLightSkies()) return true;
 		String msg = message.trim();
 		if (msg.isEmpty()) return true;
-		if (Boolean.TRUE.equals(serverOn)) {
-			// Meant for public, but sticky mode would send it to the clan: turn it off first.
-			resendPublic = msg;
-			turnStickyOff();
-			return false;
-		}
 		plainEcho = Text.norm(msg);
 		plainEchoAt = System.currentTimeMillis();
 		return true;
+	}
+
+	/**
+	 * ClientSendMessageEvents.ALLOW_COMMAND: while the server's clan mode is on, "/cc <message>" would
+	 * fail, so send the message as normal chat instead (it lands in clan chat).
+	 */
+	public static boolean allowCommand(String command) {
+		if (!LsContracts.onLightSkies() || !Boolean.TRUE.equals(serverOn)) return true;
+		String p = State.saved.clanChatSendCommand + " ";
+		if (!command.toLowerCase(Locale.ROOT).startsWith(p.toLowerCase(Locale.ROOT))) return true;
+		String msg = command.substring(p.length()).trim();
+		if (msg.isEmpty()) return true;
+		sendPlain(msg);
+		return false;
+	}
+
+	private static void sendPlain(String msg) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		plainEcho = Text.norm(msg);
+		plainEchoAt = System.currentTimeMillis();
+		mc.player.connection.sendChat(msg);
 	}
 
 	/** ClientSendMessageEvents.COMMAND: a "/cc <message>" went out; watch for it in clan chat. */
@@ -79,15 +94,10 @@ public final class ClanChat {
 		if (msg.isEmpty()) return;
 		clanEcho = Text.norm(msg);
 		clanEchoAt = System.currentTimeMillis();
-		resendClan = retrying ? null : msg;
-		retrying = false;
+		resendClan = msg;
 	}
 
-	private static void sendClan(String msg) {
-		retrying = true;
-		CommandGate.send(State.saved.clanChatSendCommand + " " + msg);
-	}
-
+	/** Only when you click the Clan! button. */
 	private static void turnStickyOff() {
 		long now = System.currentTimeMillis();
 		if (now < pendingUntil) return;
@@ -97,15 +107,17 @@ public final class ClanChat {
 	}
 
 	/**
-	 * While sticky mode is on, the server may answer a clan message with its CLAN COMMANDS help
-	 * list instead of sending it. Hide the list, turn sticky mode off, re-send. True = hide.
+	 * While clan mode is on, the server answers "/cc <message>" with its CLAN COMMANDS help list
+	 * instead of sending it. Hide the list and send the message as normal chat (goes to the clan).
 	 */
 	public static boolean onHelp(String n) {
 		if (clanEcho == null || resendClan == null || !n.startsWith("clan commands")) return false;
 		if (System.currentTimeMillis() - clanEchoAt > 10_000) return false;
+		String m = resendClan;
 		clanEcho = null;
-		serverOn = true;
-		turnStickyOff();
+		resendClan = null;
+		setServer(true);
+		sendPlain(m);
 		return true;
 	}
 
@@ -116,7 +128,6 @@ public final class ClanChat {
 			else if (n.contains("clan chat disabled")) serverOn = false;
 			else return false;
 			pendingUntil = 0;
-			if (Boolean.FALSE.equals(serverOn)) resendPending();
 			refreshButton();
 			return true;
 		}
@@ -153,27 +164,10 @@ public final class ClanChat {
 		refreshButton();
 	}
 
-	private static void resendPending() {
-		Minecraft mc = Minecraft.getInstance();
-		if (resendClan != null) {
-			String m = resendClan;
-			resendClan = null;
-			sendClan(m);
-		}
-		if (resendPublic != null && mc.player != null) {
-			String m = resendPublic;
-			resendPublic = null;
-			plainEcho = Text.norm(m);
-			plainEchoAt = System.currentTimeMillis();
-			mc.player.connection.sendChat(m);
-		}
-	}
-
 	public static void onJoin() {
 		serverOn = null;
 		pendingUntil = 0;
-		retrying = false;
-		clanEcho = plainEcho = resendClan = resendPublic = null;
+		clanEcho = plainEcho = resendClan = null;
 	}
 
 	/** Puts the Clan / Public button at the start of the chat line, and shifts the text box right. */
@@ -264,12 +258,8 @@ public final class ClanChat {
 			refreshButton();
 		}
 		if (clanEcho != null && now - clanEchoAt > ECHO_MS) {
-			// Our clan message never showed up: sticky mode is on. Turn it off, then re-send.
-			clanEcho = null;
-			if (resendClan != null) {
-				serverOn = true;
-				turnStickyOff();
-			}
+			clanEcho = null; // never came back: leave it (no guessing, no re-sending)
+			resendClan = null;
 		}
 	}
 }

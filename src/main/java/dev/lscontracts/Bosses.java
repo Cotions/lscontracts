@@ -78,6 +78,10 @@ public final class Bosses {
 	// Normalised text (small caps to ASCII, lower case).
 	private static final Pattern SPAWN = Pattern.compile("^\\[bosses\\] • (.+?) has spawned in the (.+?)!");
 	private static final Pattern SLAIN = Pattern.compile("^(.+?) has been slain!");
+	/** "[RARE FIND] • name has found a Spectral Gem from Witch Queen! (...)": loot means that boss just died. */
+	private static final Pattern BOSS_LOOT = Pattern.compile("^\\[rare find\\] • \\S+ has found .+? from (.+?)! \\(");
+	/** Several people get loot from one kill: only the first line counts as the kill. */
+	private static final long SAME_KILL_MS = 90_000;
 
 	/** Returns true if the message was a boss line. original = un-normalised text, for display names. */
 	public static boolean onChat(String n, String original) {
@@ -102,19 +106,16 @@ public final class Bosses {
 		if (m.find()) {
 			Boss b = BOSSES.get(key(m.group(1)));
 			if (b == null) return false; // only bosses we've seen spawn (avoids other "slain" lines)
-			b.alive = false;
-			b.whichUnknown = false;
-			b.since = System.currentTimeMillis();
-			if (b.partner != null) {
-				// They take turns: the other one spawns next, timed from this kill.
-				Boss p = BOSSES.get(b.partner);
-				p.alive = false;
-				p.nextUp = true;
-				p.whichUnknown = false;
-				p.since = b.since;
-				b.nextUp = false;
-			}
+			killed(b, System.currentTimeMillis());
 			return true;
+		}
+		m = BOSS_LOOT.matcher(n);
+		if (m.find()) {
+			// Someone got loot from a boss: it was just killed (other bosses' "slain" lines only reach people nearby).
+			Boss b = BOSSES.get(key(m.group(1)));
+			long now = System.currentTimeMillis();
+			if (b != null && (b.alive || now - b.since > SAME_KILL_MS)) killed(b, now);
+			return false; // still a normal rare find line for everything else
 		}
 		if (n.startsWith("[bosses] • rewards:")) {
 			// Loot from a boss means you took part: counts toward "Kill N bosses" (estimate).
@@ -122,6 +123,27 @@ public final class Bosses {
 			return true;
 		}
 		return false;
+	}
+
+	private static void killed(Boss b, long now) {
+		b.alive = false;
+		b.whichUnknown = false;
+		b.since = now;
+		if (b.partner != null) {
+			// They take turns: the other one spawns next, timed from this kill.
+			Boss p = BOSSES.get(b.partner);
+			p.alive = false;
+			p.nextUp = true;
+			p.whichUnknown = false;
+			p.since = now;
+			b.nextUp = false;
+		}
+	}
+
+	/** True if this rare find line's loot came from a known boss ("... from Witch Queen!"). */
+	public static boolean isBossLoot(String n) {
+		Matcher m = BOSS_LOOT.matcher(n.replace("micheal", "michael"));
+		return m.find() && BOSSES.containsKey(key(m.group(1)));
 	}
 
 	private static Boss get(String normName, String original, String normArea) {

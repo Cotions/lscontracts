@@ -143,6 +143,7 @@ public final class Trackers {
 		long xp = Math.max(0, Text.num(m.group(1)));
 		State.add(TaskType.XP, xp);
 		State.exactSource.put(TaskType.XP, true);
+		AfkWatch.onXp(xp);
 		BlockState broke = takeRecentBreak();
 		// AFK stations send "+XP" without you breaking anything: no block, no tool progress.
 		// (A break in the last 2s still counts, for tools that break several blocks at once.)

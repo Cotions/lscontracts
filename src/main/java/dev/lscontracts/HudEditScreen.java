@@ -42,11 +42,13 @@ public class HudEditScreen extends LsScreen {
 		if (super.mouseClicked(event, doubleClick)) return true;
 		Hud.Placed p = at(event.x(), event.y());
 		if (p == null) return false;
-		if (event.button() == 1) { // right-click: back to default stack
+		// Button numbers differ between Minecraft versions (26.3 moved them), so use its own constants.
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) { // right-click: back to default stack
 			State.saved.cardPos.remove(p.key());
 			State.save();
 			return true;
 		}
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
 		dragging = p.key();
 		offX = event.x() - p.x();
 		offY = event.y() - p.y();

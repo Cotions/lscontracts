@@ -32,6 +32,12 @@ public abstract class ClientPacketListenerMixin {
 		Trackers.onTitle("subtitle", packet.text().getString());
 	}
 
+	/** You got hurt: AFK watch notes what did it (runs after the game handled it, on the game thread). */
+	@Inject(method = "handleDamageEvent", at = @At("TAIL"), require = 0)
+	private void lscontracts$damage(net.minecraft.network.protocol.game.ClientboundDamageEventPacket packet, CallbackInfo ci) {
+		if (Minecraft.getInstance().isSameThread()) dev.lscontracts.AfkWatch.onDamagePacket(packet);
+	}
+
 	/** Hidden refresh: don't show the menu we asked for. Runs only on the game thread. */
 	@Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void lscontracts$openScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
