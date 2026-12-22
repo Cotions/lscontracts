@@ -8,6 +8,7 @@ Client-side Fabric mod for the LightSkies server. It only reads what the server 
 - Relic finder: markers and distances for the relics you still need (coordinates from the [LightSkies wiki](https://lightskies.wiki.gg/wiki/S5/Relics))
 - Clan chat button and key (`/cc`), clan leave confirmation, command cooldown display
 - Chat `[tag]` suggestions, chat filter, hides pets (shows a pet icon instead)
+- Optional: tells your clan 60 seconds before a boss spawns (off by default; if several members use it, only one sends)
 - Optional: auto GG on store purchases, auto warp to bosses (off by default)
 
 ## Install

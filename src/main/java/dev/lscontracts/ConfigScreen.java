@@ -219,6 +219,11 @@ public class ConfigScreen extends LsScreen {
 		for (String a : areas) {
 			o.add(new Toggle(BOSSES, "Timer card: " + a, "Show " + a + " bosses on the bosses card.", () -> Bosses.areaShown(a), v -> Bosses.toggleArea(a)));
 		}
+		o.add(new Toggle(BOSSES, "Tell clan 60s before", "Sends \"Boss alert: Witch Queen in 60s (Overworld)\" in clan chat before a boss spawns, when you know its timer. If several clan members use this, only one sends it.",
+				() -> s.bossCallouts, v -> s.bossCallouts = v));
+		for (String a : areas) {
+			o.add(new Toggle(BOSSES, "Tell clan: " + a, "Include " + a + " bosses in those clan messages.", () -> Callouts.on(a), v -> Callouts.toggle(a)));
+		}
 		o.add(new Choice(BOSSES, "Auto warp", "When auto warp sends you to a boss (turn it on per boss).",
 				new double[] {0, 5, 10, 15, 30}, v -> v == 0 ? "When it spawns" : (int) v + "s before",
 				() -> s.autoWarpLeadSec, v -> s.autoWarpLeadSec = (int) v));

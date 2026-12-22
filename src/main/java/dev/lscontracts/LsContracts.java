@@ -60,6 +60,7 @@ public class LsContracts implements ClientModInitializer {
 			Pets.onJoin();
 			AfkWatch.onJoin();
 			CommandGate.reset();
+			Callouts.onJoin();
 		});
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ClanChat::afterInit);
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ConfigScreen::afterInit);
@@ -107,6 +108,7 @@ public class LsContracts implements ClientModInitializer {
 		SilentRefresh.tick(mc);
 		Daily.tick(mc);
 		WorldTimers.tick(mc);
+		Callouts.tick(mc); // after the timers are up to date
 		Relics.tick(mc);
 
 		// One key press sends one command, exactly like typing it. Nothing repeats or runs on its own.

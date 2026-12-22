@@ -97,6 +97,10 @@ public final class State {
 		public boolean showBlocks = true;
 		public int blockTypesShown = 5;
 
+		/** Tell the clan about a boss 60 s before it spawns (one person with the mod sends it). */
+		public boolean bossCallouts = false;
+		public List<String> calloutMutedAreas = new ArrayList<>();
+
 		// Relic finder
 		/** Markers + card for the relics you still need in the area you're in. */
 		public boolean relicFinder = false;
@@ -255,6 +259,7 @@ public final class State {
 		if (saved.vaultsSeenAt == null) saved.vaultsSeenAt = new java.util.HashMap<>();
 		if (saved.relicsFound == null) saved.relicsFound = new java.util.HashMap<>();
 		if (saved.relicCounts == null) saved.relicCounts = new java.util.HashMap<>();
+		if (saved.calloutMutedAreas == null) saved.calloutMutedAreas = new ArrayList<>();
 		if (saved.warps == null) saved.warps = new ArrayList<>();
 		if (saved.hiddenDrops == null) saved.hiddenDrops = new ArrayList<>();
 		if (saved.relicHidden == null) saved.relicHidden = new ArrayList<>();
