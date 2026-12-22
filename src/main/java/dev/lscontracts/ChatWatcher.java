@@ -27,6 +27,7 @@ public final class ChatWatcher {
 		n = n.replaceFirst("^\\[\\d{1,2}:\\d{2}(:\\d{2})?\\] ", "");
 
 		if (ClanChat.onChat(n)) return;
+		Relics.onChat(n);
 		Pets.onChat(n);
 		AutoGG.onChat(n);
 		var mc = net.minecraft.client.Minecraft.getInstance();

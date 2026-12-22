@@ -34,7 +34,7 @@ public final class AfkRecorder {
 	private AfkRecorder() {}
 
 	private static final long FRAME_MS = 100; // 10 fps
-	private static final int SEGMENT_S = 5, SEGMENTS = 14;
+	private static final int SEGMENT_S = 5, SEGMENTS = 14, MAX_W = 1280;
 	private static final long BEFORE_MS = 30_000, AFTER_MS = 15_000, MAX_AFTER_MS = 60_000;
 	private static final DateTimeFormatter FILE = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss", Locale.ROOT);
 	private static final DateTimeFormatter HMS = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
@@ -47,7 +47,17 @@ public final class AfkRecorder {
 	private static BlockingQueue<byte[]> frames;
 	private static int w, h;
 	private static long lastFrameMs;
-	private static boolean grabbing;
+	private static boolean grabbing, warnedGrab;
+
+	/**
+	 * Shrink factor so the frame is about 1280 wide. Minecraft only accepts a factor that divides
+	 * both sides exactly (an odd-sized window would throw on every frame), so step down until it does.
+	 */
+	private static int scaleFor(com.mojang.blaze3d.pipeline.RenderTarget t) {
+		int s = Math.max(1, (int) Math.ceil(t.width / (double) MAX_W));
+		while (s > 1 && (t.width % s != 0 || t.height % s != 0)) s--;
+		return s;
+	}
 
 	private static long hitAt, saveAt;
 	private static State.AfkEntry hitEntry;
@@ -100,13 +110,18 @@ public final class AfkRecorder {
 			overlay = l;
 		}
 
+		if (grabbing && now - lastFrameMs > 2000) grabbing = false; // the GPU copy never came back (window resized): try again
 		if (!grabbing && now - lastFrameMs >= FRAME_MS) {
 			lastFrameMs = now;
 			grabbing = true;
 			try {
-				Screenshot.takeScreenshot(Ui.mainTarget(mc), AfkRecorder::onFrame);
+				Screenshot.takeScreenshot(Ui.mainTarget(mc), scaleFor(Ui.mainTarget(mc)), AfkRecorder::onFrame);
 			} catch (RuntimeException e) {
 				grabbing = false;
+				if (!warnedGrab) {
+					warnedGrab = true;
+					LsContracts.LOG.warn("[lscontracts] AFK video frame grab failed", e);
+				}
 			}
 		}
 
@@ -144,7 +159,9 @@ public final class AfkRecorder {
 		if (old != null) for (File f : old) f.delete();
 		List<String> cmd = List.of("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
 				"-f", "rawvideo", "-pix_fmt", "rgba", "-s", iw + "x" + ih, "-use_wallclock_as_timestamps", "1", "-i", "-",
-				"-fps_mode", "cfr", "-r", "10", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-g", "20",
+				"-fps_mode", "cfr", "-r", "10",
+				// Odd-sized windows can't be shrunk by Minecraft, so ffmpeg does it (no-op when already small).
+				"-vf", "scale='min(" + MAX_W + ",iw)':-2:flags=bilinear", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "27", "-pix_fmt", "yuv420p", "-g", "20",
 				"-f", "segment", "-segment_time", String.valueOf(SEGMENT_S), "-segment_wrap", String.valueOf(SEGMENTS),
 				"-segment_format", "mpegts", "-reset_timestamps", "1", new File(dir, "seg%02d.ts").getAbsolutePath());
 		try {

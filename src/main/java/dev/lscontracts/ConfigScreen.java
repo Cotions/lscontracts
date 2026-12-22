@@ -129,7 +129,7 @@ public class ConfigScreen extends LsScreen {
 		void click(int dir) {}
 	}
 
-	private static final String MENU = "Menu", HUD = "HUD", ALERTS = "Alerts", FILTER = "Chat filter", PETS = "Pets", BOSSES = "Bosses", CHAT = "Chat & commands", AFK = "AFK";
+	private static final String MENU = "Menu", HUD = "HUD", ALERTS = "Alerts", FILTER = "Chat filter", PETS = "Pets", BOSSES = "Bosses", CHAT = "Chat & commands", AFK = "AFK", RELICS = "Relics";
 
 	private static List<Opt> options() {
 		State.Saved s = State.saved;
@@ -223,8 +223,19 @@ public class ConfigScreen extends LsScreen {
 				new double[] {0, 5, 10, 15, 30}, v -> v == 0 ? "When it spawns" : (int) v + "s before",
 				() -> s.autoWarpLeadSec, v -> s.autoWarpLeadSec = (int) v));
 
+		o.add(new Toggle(RELICS, "Relic finder", "Point to the relics you still need in the area you're in. Also on a key (N unless you changed it).",
+				() -> s.relicFinder, v -> s.relicFinder = v));
+		o.add(new Action(RELICS, "Relic list", "Every relic with its coordinates. Relics you click in the world are ticked off by themselves, ones you already had too. Tick others by hand here.",
+				"Open", c -> c.open(new RelicsScreen(c))));
+		o.add(new Choice(RELICS, "Markers on screen", "How many of the nearest relics get a marker you can see through walls.",
+				new double[] {0, 1, 3, 5, 10, 1000}, v -> v == 0 ? "None" : v >= 1000 ? "All" : String.valueOf((int) v),
+				() -> s.relicMarkers, v -> s.relicMarkers = (int) v));
+		o.add(new Toggle(RELICS, "Relics card", "Card with how many you found and the way to the nearest three.", () -> s.showRelics, v -> s.showRelics = v));
+
 		o.add(new Toggle(CHAT, "Auto GG", "Say gg when the server gives a free LightCoin for it.", () -> s.autoGG, v -> s.autoGG = v));
 		o.add(new Toggle(CHAT, "Suggest chat [tags]", "Tab-complete [bal], [item], [pt]... while typing in chat.", () -> s.chatTagSuggest, v -> s.chatTagSuggest = v));
+		o.add(new Action(CHAT, "Chat [tags] list", "See every [tag] the mod suggests (built in, learned from your messages, hidden because they didn't work). Add your own or hide one.",
+				"Open", c -> c.open(new ChatTagsScreen(c))));
 		o.add(new Toggle(CHAT, "Clan chat button", "Button next to the chat box to switch to clan chat.", () -> s.clanChatButton, v -> s.clanChatButton = v));
 		o.add(new Choice(CHAT, "Command spacing", "Smallest gap between two commands, so the server doesn't kick you for sending them too fast.",
 				new double[] {0, 500, 750, 1000, 1500, 2000}, v -> v <= 0 ? "OFF" : String.format(Locale.ROOT, "%.2gs", v / 1000),
@@ -236,7 +247,7 @@ public class ConfigScreen extends LsScreen {
 		return o;
 	}
 
-	private static final String[] CATS = {MENU, HUD, ALERTS, AFK, FILTER, PETS, BOSSES, CHAT};
+	private static final String[] CATS = {MENU, HUD, ALERTS, AFK, FILTER, PETS, BOSSES, RELICS, CHAT};
 
 	private static String amount(double v) {
 		if (v <= 0) return "0 (show all)";

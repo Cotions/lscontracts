@@ -1,6 +1,7 @@
 package dev.lscontracts;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -24,6 +25,8 @@ public final class Bosses {
 		public boolean nextUp;
 		/** Pair timer read from the world, but we can't tell which of the two it is. */
 		public boolean whichUnknown;
+		/** Its spawn is only announced to players in its area, so once the timer ends we assume it's up. */
+		public boolean silentSpawn;
 
 		Boss(String name, String area, int respawnSec) {
 			this.name = name;
@@ -47,7 +50,30 @@ public final class Bosses {
 		add("Archangel Michael", "Heaven", 300);
 		add("Archangel Lucifer", "Heaven", 300);
 		add("Fire Dragon", "Volcano", 600);
+		add("Glacial Golem", "Frozen", 600);
+		BOSSES.get(key("Glacial Golem")).silentSpawn = true;
 		pair("Archangel Michael", "Archangel Lucifer");
+	}
+
+	/** Bosses learned in earlier sessions (not built in), so their row and area exist before they spawn again. */
+	public static void loadExtra() {
+		for (var e : State.saved.extraBosses.entrySet()) {
+			if (e.getKey() == null || e.getValue() == null || BOSSES.containsKey(key(e.getKey()))) continue;
+			Boss b = new Boss(e.getKey(), e.getValue(), 300);
+			Integer learned = State.saved.bossRespawnSec.get(key(e.getKey()));
+			if (learned != null) b.respawnSec = learned;
+			BOSSES.put(key(e.getKey()), b);
+		}
+	}
+
+	/** Area of a learned boss that isn't in one of the built-in areas, or null. */
+	public static String newArea() {
+		for (Boss b : BOSSES.values()) {
+			if (DEFAULTS.containsKey(key(b.name))) continue;
+			String a = b.area.toLowerCase(Locale.ROOT);
+			if (!List.of("overworld", "deepmines", "beach", "heaven", "volcano", "frozen").contains(a)) return b.area;
+		}
+		return null;
 	}
 
 	private static void pair(String a, String b) {
@@ -152,6 +178,7 @@ public final class Bosses {
 			String pretty = prettyFrom(original, normName);
 			b = new Boss(pretty, cap(normArea), 300);
 			BOSSES.put(key(normName), b);
+			State.saved.extraBosses.put(pretty, b.area); // remember it next time the game starts
 		}
 		// Built-in bosses keep their known timer; saved learned times only fill in for new bosses.
 		Integer learned = State.saved.bossRespawnSec.get(key(normName));

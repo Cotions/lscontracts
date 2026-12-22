@@ -38,6 +38,12 @@ public abstract class ClientPacketListenerMixin {
 		if (Minecraft.getInstance().isSameThread()) dev.lscontracts.AfkWatch.onDamagePacket(packet);
 	}
 
+	/** The server changed the chat completion list (it may have wiped our [tags]): put them back next tick. */
+	@Inject(method = "handleCustomChatCompletions", at = @At("TAIL"), require = 0)
+	private void lscontracts$completions(net.minecraft.network.protocol.game.ClientboundCustomChatCompletionsPacket packet, CallbackInfo ci) {
+		if (Minecraft.getInstance().isSameThread()) dev.lscontracts.ChatTags.onServerCompletions();
+	}
+
 	/** Hidden refresh: don't show the menu we asked for. Runs only on the game thread. */
 	@Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void lscontracts$openScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {

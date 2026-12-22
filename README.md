@@ -4,6 +4,8 @@ Client-side Fabric mod for the LightSkies server. It only reads what the server 
 
 - HUD cards for contracts, clan pursuits, boss timers, mining rate and tool progress
 - Alerts for rare drops, boss spawns, deaths and tool passives
+- AFK watch: screenshots and video (needs ffmpeg) when something hits you while AFK, plus a summary of what you got
+- Relic finder: markers and distances for the relics you still need (coordinates from the [LightSkies wiki](https://lightskies.wiki.gg/wiki/S5/Relics))
 - Clan chat button and key (`/cc`), clan leave confirmation, command cooldown display
 - Chat `[tag]` suggestions, chat filter, hides pets (shows a pet icon instead)
 - Optional: auto GG on store purchases, auto warp to bosses (off by default)

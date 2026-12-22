@@ -20,6 +20,10 @@ public final class Ui {
 		return mc.gui.getBossOverlay();
 	}
 
+	public static net.minecraft.client.Camera camera(Minecraft mc) {
+		return mc.gameRenderer.getMainCamera();
+	}
+
 	/** The game's main frame (for screenshots). */
 	public static com.mojang.blaze3d.pipeline.RenderTarget mainTarget(Minecraft mc) {
 		return mc.getMainRenderTarget();

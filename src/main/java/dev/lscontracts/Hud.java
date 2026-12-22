@@ -20,7 +20,7 @@ public final class Hud {
 	private static final int CARD = 0xC0121418, CARD_HEAD = 0xD01A1D23, TRACK = 0xFF2A2E36,
 			TEXT = 0xFFE8EAED, MUTED = 0xFF8A919C, GOOD = 0xFF4ADE80, WARN = 0xFFFACC15;
 	private static final int ACC_CONTRACTS = 0xFF38BDF8, ACC_PURSUITS = 0xFFA78BFA, ACC_BOSSES = 0xFFF87171,
-			ACC_MINED = 0xFF34D399, ACC_TOOL = 0xFFFBBF24;
+			ACC_MINED = 0xFF34D399, ACC_TOOL = 0xFFFBBF24, ACC_RELICS = 0xFF2DD4BF;
 
 	private static final int ICON = 12, PAD = 4, ROW = 14, GAP = 3, MIN_W = 150;
 
@@ -49,6 +49,7 @@ public final class Hud {
 		if (s.showBosses) bosses(cards);
 		if (s.showBlocks) mined(cards);
 		if (s.showTool) tool(cards, mc);
+		if (s.relicFinder && s.showRelics) relics(cards, mc);
 		String daily = s.dailyAlert ? Daily.status() : null;
 		if (editing) {
 			// Show every enabled card while moving, even ones with nothing to show yet.
@@ -57,6 +58,7 @@ public final class Hud {
 			placeholder(cards, s.showBosses, "bosses", "Bosses", ACC_BOSSES, Items.CLOCK);
 			placeholder(cards, s.showBlocks, "mined", "Mined", ACC_MINED, Items.DIAMOND_PICKAXE);
 			placeholder(cards, s.showTool, "tool", "Tool", ACC_TOOL, Items.GOLD_INGOT);
+			placeholder(cards, s.relicFinder && s.showRelics, "relics", "Relics", ACC_RELICS, Items.BRUSH);
 			if (daily == null && s.dailyAlert) daily = "?";
 		}
 		placed.clear();
@@ -266,7 +268,7 @@ public final class Hud {
 			long age = (now - b.since) / 1000;
 			long left = b.respawnSec - age;
 			// Spawn/kill lines only show in the warp you're in, so old info goes stale once you leave.
-			boolean stale = b.since == 0 || (b.alive && age > 20 * 60) || (!b.alive && left < -60);
+			boolean stale = b.since == 0 || (b.alive && age > 20 * 60) || (!b.alive && left < (b.silentSpawn ? -180 : -60));
 			if (stale) {
 				value = "?";
 				color = MUTED;
@@ -274,6 +276,10 @@ public final class Hud {
 			} else if (b.alive) {
 				Float hp = Bosses.HP.get(b);
 				value = "alive " + Bosses.mmss(age) + (hp != null && State.saved.showBossHp ? "  " + Math.round(hp * 100) + "%" : "");
+				color = GOOD;
+				dot = GOOD;
+			} else if (b.silentSpawn && left <= 0) {
+				value = "up now"; // no spawn message unless you're in Frozen: assume it spawned when the timer ended
 				color = GOOD;
 				dot = GOOD;
 			} else {
@@ -314,6 +320,29 @@ public final class Hud {
 		List<Row> rows = List.of(new Row(mc.player.getMainHandItem(), Text.fmt(State.toolGoal - cur) + " left",
 				(est ? "~" : "") + Text.fmt(cur) + " / " + Text.fmt(State.toolGoal), (int) Math.floor(ratio * 100) + "%", TEXT, ratio, 0));
 		out.add(new Card("tool", State.toolLabel, "", ACC_TOOL, new ItemStack(Items.GOLD_INGOT), rows));
+	}
+
+	private static void relics(List<Card> out, Minecraft mc) {
+		String area = Relics.area();
+		if (area == null) return;
+		List<Row> rows = new ArrayList<>();
+		int total = Relics.in(area).size();
+		if (total == 0) {
+			rows.add(Row.text(ItemStack.EMPTY, "No relic list for this area yet", "", MUTED));
+		} else {
+			int found = Relics.foundCount(area);
+			double ratio = (double) found / total;
+			rows.add(new Row(new ItemStack(Items.BRUSH), "Found", found + " / " + total, (int) Math.floor(ratio * 100) + "%",
+					found >= total ? GOOD : TEXT, ratio, 0));
+			List<Relics.Relic> near = Relics.nearest();
+			for (int i = 0; i < Math.min(3, near.size()); i++) {
+				Relics.Relic r = near.get(i);
+				int dy = (int) Math.round(r.center().y - mc.player.getEyeY());
+				String height = Math.abs(dy) < 3 ? "" : (dy > 0 ? "  up " : "  down ") + Math.abs(dy);
+				rows.add(Row.text(ItemStack.EMPTY, "Relic " + r.number(), Relics.distance(mc, r) + "m " + Relics.arrow(mc, r) + height, i == 0 ? WARN : MUTED));
+			}
+		}
+		out.add(new Card("relics", "Relics", area, ACC_RELICS, new ItemStack(Items.BRUSH), rows));
 	}
 
 	private static String ago(long t) {

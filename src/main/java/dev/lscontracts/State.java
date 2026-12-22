@@ -97,11 +97,24 @@ public final class State {
 		public boolean showBlocks = true;
 		public int blockTypesShown = 5;
 
+		// Relic finder
+		/** Markers + card for the relics you still need in the area you're in. */
+		public boolean relicFinder = false;
+		/** On-screen markers for this many of the nearest relics (0 = card only). */
+		public int relicMarkers = 5;
+		public boolean showRelics = true;
+		/** Player id (alts have their own relics) -> found relics as "x y z". */
+		public Map<String, java.util.Set<String>> relicsFound = new java.util.HashMap<>();
+		/** Player id -> area -> the server's own count ("Found 40/125"). */
+		public Map<String, Map<String, Integer>> relicCounts = new java.util.HashMap<>();
+
 		// Bosses
 		public List<String> hiddenBossAreas = new ArrayList<>();
 		/** Areas whose boss gets no "spawning soon" flash (timer still shown). */
 		public List<String> mutedBossAreas = new ArrayList<>();
 		public Map<String, Integer> bossRespawnSec = new java.util.HashMap<>();
+		/** Bosses not built in (e.g. the frozen boss), learned from "[Bosses] X has spawned in the Y!": name -> area. */
+		public Map<String, String> extraBosses = new java.util.LinkedHashMap<>();
 		/** Areas you auto-warp to when their boss is about to spawn (empty = auto warp off). */
 		public List<String> autoWarpAreas = new ArrayList<>();
 		/** Warp this many seconds before the spawn (0 = when it spawns). */
@@ -114,6 +127,8 @@ public final class State {
 		public boolean chatTagSuggest = true;
 		/** Extra [tags] learned from your own messages (the server replaced them). */
 		public List<String> chatTagsLearned = new ArrayList<>();
+		/** [tags] you sent that the server left as plain text: not real, so not suggested. */
+		public List<String> chatTagsBad = new ArrayList<>();
 
 		// Daily reward reminder (alert only)
 		public boolean dailyAlert = true;
@@ -231,11 +246,15 @@ public final class State {
 		if (saved.autoWarpAreas == null) saved.autoWarpAreas = new ArrayList<>();
 		if (saved.petName == null) saved.petName = "";
 		if (saved.chatTagsLearned == null) saved.chatTagsLearned = new ArrayList<>();
+		if (saved.chatTagsBad == null) saved.chatTagsBad = new ArrayList<>();
 		if (saved.bossRespawnSec == null) saved.bossRespawnSec = new java.util.HashMap<>();
+		if (saved.extraBosses == null) saved.extraBosses = new java.util.LinkedHashMap<>();
 		if (saved.timerSpots == null) saved.timerSpots = new java.util.HashMap<>();
 		if (saved.cardPos == null) saved.cardPos = new java.util.HashMap<>();
 		if (saved.vaults == null) saved.vaults = new java.util.TreeMap<>();
 		if (saved.vaultsSeenAt == null) saved.vaultsSeenAt = new java.util.HashMap<>();
+		if (saved.relicsFound == null) saved.relicsFound = new java.util.HashMap<>();
+		if (saved.relicCounts == null) saved.relicCounts = new java.util.HashMap<>();
 		if (saved.warps == null) saved.warps = new ArrayList<>();
 		if (saved.hiddenDrops == null) saved.hiddenDrops = new ArrayList<>();
 		if (saved.relicHidden == null) saved.relicHidden = new ArrayList<>();

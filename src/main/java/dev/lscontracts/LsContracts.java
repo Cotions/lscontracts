@@ -17,11 +17,12 @@ public class LsContracts implements ClientModInitializer {
 	public static final String MOD_ID = "lscontracts";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
-	private static KeyMapping openContracts, openPursuits, toggleHud, settings, warps, vaults, clanChat;
+	private static KeyMapping openContracts, openPursuits, toggleHud, settings, warps, vaults, clanChat, relics;
 
 	@Override
 	public void onInitializeClient() {
 		State.load();
+		Bosses.loadExtra();
 
 		KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		openContracts = KeyMappingHelper.registerKeyMapping(
@@ -42,6 +43,9 @@ public class LsContracts implements ClientModInitializer {
 		// Opens the chat box aimed at your clan (T stays public).
 		clanChat = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.lscontracts.clan_chat_open", InputConstants.KEY_Z, cat));
+		relics = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.lscontracts.relics", InputConstants.KEY_N, cat));
+		Relics.init();
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.CHAT.register(ChatTags::onSend);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(ClanChat::allowChat);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(Vaults::onCommand);
@@ -50,6 +54,7 @@ public class LsContracts implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(CommandGate::allow);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(CommandGate::onSent);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(ClanChat::onCommand);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(ChatTags::onCommand);
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			ClanChat.onJoin();
 			Pets.onJoin();
@@ -62,6 +67,7 @@ public class LsContracts implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(LsContracts::tick);
 		ClientReceiveMessageEvents.GAME.register(ChatWatcher::onGame);
 		ClientReceiveMessageEvents.ALLOW_GAME.register(ChatFilter::allow);
+		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "relics"), Relics::render);
 		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), Hud::render);
 		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "alerts"), g -> {
 			if (LsContracts.onLightSkies()) {
@@ -81,7 +87,7 @@ public class LsContracts implements ClientModInitializer {
 	private static void tick(Minecraft mc) {
 		if (!onLightSkies()) {
 			// Swallow key presses so nothing fires later when you join LightSkies.
-			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud, clanChat}) while (k.consumeClick()) {}
+			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud, clanChat, relics}) while (k.consumeClick()) {}
 			AfkRecorder.tick(mc, false);
 			return;
 		}
@@ -101,6 +107,7 @@ public class LsContracts implements ClientModInitializer {
 		SilentRefresh.tick(mc);
 		Daily.tick(mc);
 		WorldTimers.tick(mc);
+		Relics.tick(mc);
 
 		// One key press sends one command, exactly like typing it. Nothing repeats or runs on its own.
 		while (openContracts.consumeClick()) send(mc, State.saved.contractsCommand);
@@ -115,6 +122,10 @@ public class LsContracts implements ClientModInitializer {
 			if (Ui.screen(mc) == null) Ui.setScreen(mc, new VaultScreen());
 		}
 		while (clanChat.consumeClick()) ClanChat.openClanChat(mc);
+		while (relics.consumeClick()) {
+			State.saved.relicFinder = !State.saved.relicFinder;
+			State.save();
+		}
 		while (toggleHud.consumeClick()) {
 			State.saved.hudVisible = !State.saved.hudVisible;
 			State.save();

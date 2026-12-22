@@ -76,13 +76,18 @@ public final class WorldTimers {
 		}
 	}
 
-	/** Boss area from Z in the shared boss world: Overworld < 350 <= Deepmines < 1050 <= Beach < 1950 <= Heaven < 3100 <= Volcano (~3870). */
+	/**
+	 * Boss area from Z in the shared boss world: Overworld < 350 <= Deepmines < 1050 <= Beach < 1950 <= Heaven
+	 * < 3100 <= Volcano (~3870) < 4500 <= Frozen (~5200) < 5900 <= a newer boss (area learned from its spawn message, or null).
+	 */
 	static String areaForZ(double z) {
 		if (z < 350) return "Overworld";
 		if (z < 1050) return "Deepmines";
 		if (z < 1950) return "Beach";
 		if (z < 3100) return "Heaven";
-		return "Volcano";
+		if (z < 4500) return "Volcano";
+		if (z < 5900) return "Frozen";
+		return Bosses.newArea();
 	}
 
 	private static final double NEAR_SQ = 80 * 80;

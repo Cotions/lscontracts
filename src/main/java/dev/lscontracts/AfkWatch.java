@@ -363,13 +363,16 @@ public final class AfkWatch {
 		return out;
 	}
 
+	/** Real Minecraft names (Bedrock players may start with '.' or '*'). */
+	private static final java.util.regex.Pattern REAL_NAME = java.util.regex.Pattern.compile("[.*]?[A-Za-z0-9_]{2,16}");
+
 	private record Row(Player p, double dist, int score, String text) {}
 
 	private static List<Row> rank(Minecraft mc) {
 		Vec3 me = mc.player.getEyePosition();
 		List<Row> rows = new ArrayList<>();
 		for (Player p : mc.level.players()) {
-			if (p == mc.player) continue;
+			if (p == mc.player || !REAL_NAME.matcher(p.getName().getString()).matches()) continue; // server NPCs use §-code names
 			double dist = Math.sqrt(p.distanceToSqr(mc.player));
 			ItemStack hand = p.getMainHandItem();
 			boolean ranged = ranged(hand) || ranged(p.getOffhandItem()) || (p.isUsingItem() && ranged(p.getUseItem()));
