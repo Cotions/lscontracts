@@ -17,7 +17,7 @@ public class LsContracts implements ClientModInitializer {
 	public static final String MOD_ID = "lscontracts";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
-	private static KeyMapping openContracts, openPursuits, toggleHud, settings, warps, vaults, clanChat, relics;
+	private static KeyMapping openContracts, openPursuits, toggleHud, settings, warps, vaults, clanChat, relics, money, pets;
 
 	@Override
 	public void onInitializeClient() {
@@ -45,6 +45,11 @@ public class LsContracts implements ClientModInitializer {
 				new KeyMapping("key.lscontracts.clan_chat_open", InputConstants.KEY_Z, cat));
 		relics = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.lscontracts.relics", InputConstants.KEY_N, cat));
+		// No key by default: set one in Controls.
+		money = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.lscontracts.money", InputConstants.UNKNOWN.getValue(), cat));
+		pets = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.lscontracts.pets", InputConstants.KEY_R, cat));
 		Relics.init();
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.CHAT.register(ChatTags::onSend);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(ClanChat::allowChat);
@@ -58,6 +63,7 @@ public class LsContracts implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			ClanChat.onJoin();
 			Pets.onJoin();
+			PetSwap.onJoin();
 			AfkWatch.onJoin();
 			CommandGate.reset();
 			Callouts.onJoin();
@@ -88,7 +94,7 @@ public class LsContracts implements ClientModInitializer {
 	private static void tick(Minecraft mc) {
 		if (!onLightSkies()) {
 			// Swallow key presses so nothing fires later when you join LightSkies.
-			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud, clanChat, relics}) while (k.consumeClick()) {}
+			for (KeyMapping k : new KeyMapping[] {openContracts, openPursuits, settings, warps, vaults, toggleHud, clanChat, relics, money, pets}) while (k.consumeClick()) {}
 			AfkRecorder.tick(mc, false);
 			return;
 		}
@@ -103,6 +109,7 @@ public class LsContracts implements ClientModInitializer {
 		AfkWatch.tick(mc);
 		MiningRate.tick();
 		Pets.tick(mc);
+		PetSwap.tick(mc);
 		Trackers.tick(mc);
 		MenuReader.tick(mc);
 		SilentRefresh.tick(mc);
@@ -122,6 +129,12 @@ public class LsContracts implements ClientModInitializer {
 		}
 		while (vaults.consumeClick()) {
 			if (Ui.screen(mc) == null) Ui.setScreen(mc, new VaultScreen());
+		}
+		while (money.consumeClick()) {
+			if (Ui.screen(mc) == null) Ui.setScreen(mc, new MoneyScreen(null));
+		}
+		while (pets.consumeClick()) {
+			if (Ui.screen(mc) == null) Ui.setScreen(mc, new PetSwapScreen());
 		}
 		while (clanChat.consumeClick()) ClanChat.openClanChat(mc);
 		while (relics.consumeClick()) {

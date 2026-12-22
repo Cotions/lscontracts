@@ -138,8 +138,10 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Action(MENU, "Contracts", "Open the server's contracts menu (/" + s.contractsCommand + ").", "Open", c -> c.runCommand(s.contractsCommand)));
 		o.add(new Action(MENU, "Clan pursuits", "Open the server's clan pursuits menu (/" + s.pursuitsCommand + ").", "Open", c -> c.runCommand(s.pursuitsCommand)));
 		o.add(new Action(MENU, "Warps", "Warp anywhere from a list.", "Open", c -> c.open(new WarpScreen())));
+		o.add(new Action(MENU, "Pet swapper", "Fast pet picker (click or 1-9, even across pages).", "Open", c -> c.open(new PetSwapScreen())));
 		o.add(new Action(MENU, "Vault search", "Find an item in your vaults.", "Open", c -> c.open(new VaultScreen())));
 		o.add(new Action(MENU, "Clan chat", "Open chat in clan chat mode.", "Open", c -> ClanChat.openClanChat(c.minecraft)));
+		o.add(new Action(MENU, "Money tracker", "Credits, XP and blocks per hour, where the money came from, and everything that went off (Forge, Serendipity, pets...).", "Open", c -> c.open(new MoneyScreen(c))));
 		o.add(new Action(MENU, "Deaths", "Your last deaths: when, where and what killed you (" + s.deaths.size() + " saved).", "Open",
 				c -> c.open(new DeathsScreen(c))));
 		o.add(new Action(MENU, "AFK log", "Hits while AFK (screenshots + who was near) and what you got while AFK (" + s.afkLog.size() + " saved).", "Open",
@@ -153,6 +155,13 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Toggle(HUD, "Pursuits", "Your clan pursuits.", () -> s.showPursuits, v -> s.showPursuits = v));
 		o.add(new Toggle(HUD, "Bosses", "Boss timers: alive, or how long until the next spawn.", () -> s.showBosses, v -> s.showBosses = v));
 		o.add(new Toggle(HUD, "Boss health %", "Health of the boss you're fighting, from its boss bar.", () -> s.showBossHp, v -> s.showBossHp = v));
+		o.add(new Toggle(HUD, "Money", "Credits you make. Pick the period and the lines below; everything is on the Money tracker screen.", () -> s.showMoney, v -> s.showMoney = v));
+		o.add(new Choice(HUD, "Money: period", "The one period the money card shows. Per hour, blocks and XP are worked out over it too.",
+				new double[] {60, 600, 3600, 0}, Hud::moneyPeriod, () -> s.moneyPeriodSec, v -> s.moneyPeriodSec = (int) v));
+		o.add(new Toggle(HUD, "Money: blocks per minute", "Line on the money card.", () -> s.moneyBlocks, v -> s.moneyBlocks = v));
+		o.add(new Toggle(HUD, "Money: Forge Pet", "Line on the money card, once it hits: how often and how much.", () -> s.moneyForge, v -> s.moneyForge = v));
+		o.add(new Toggle(HUD, "Money: XP per hour", "Line on the money card.", () -> s.moneyXp, v -> s.moneyXp = v));
+		o.add(new Toggle(HUD, "Money: last block", "Line on the money card: credits and XP from the last block.", () -> s.moneyLastBlock, v -> s.moneyLastBlock = v));
 		o.add(new Toggle(HUD, "Mined blocks", "Blocks mined and blocks per minute.", () -> s.showBlocks, v -> s.showBlocks = v));
 		o.add(new Choice(HUD, "Block types shown", "How many kinds of block the mined blocks card lists.",
 				new double[] {0, 3, 5, 8, 10}, v -> v == 0 ? "None" : String.valueOf((int) v), () -> s.blockTypesShown, v -> s.blockTypesShown = (int) v));
@@ -163,7 +172,7 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Toggle(AFK, "Hit screenshots", "Something hurts you while you stand still: take screenshots (about 5 s) and write down every player in view, what they hold, who is drawing a bow or facing you.",
 				() -> s.afkShots, v -> s.afkShots = v));
 		o.add(new Toggle(AFK, "Hit video", "While you stand still, keep recording your game (rolling, about the last minute). A hit saves a video: ~30 s before + 15 s after, with the time and the players near you (who faces you, who uses a crossbow) shown in the corner. Needs ffmpeg.",
-				() -> s.afkVideo, v -> s.afkVideo = v));
+				() -> s.afkRecording, v -> s.afkRecording = v));
 		o.add(new Action(AFK, "Test hit", "Acts like you just got hit: screenshots, AFK log entry, and a video if the REC box is showing (stand still 20 s first). Close this menu right after so the screenshots show the game.",
 				"Test", c -> {
 					c.onClose();
@@ -219,7 +228,7 @@ public class ConfigScreen extends LsScreen {
 		for (String a : areas) {
 			o.add(new Toggle(BOSSES, "Timer card: " + a, "Show " + a + " bosses on the bosses card.", () -> Bosses.areaShown(a), v -> Bosses.toggleArea(a)));
 		}
-		o.add(new Toggle(BOSSES, "Tell clan 60s before", "Sends \"Boss alert: Witch Queen in 60s (Overworld)\" in clan chat before a boss spawns, when you know its timer. If several clan members use this, only one sends it.",
+		o.add(new Toggle(BOSSES, "Tell clan 60s before", "Sends \"Boss alert: Witch Queen in 60s (Overworld)\" in clan chat before a boss spawns, when you know its timer. If several clan members use this, only one sends it. Accounts without a clan never send.",
 				() -> s.bossCallouts, v -> s.bossCallouts = v));
 		for (String a : areas) {
 			o.add(new Toggle(BOSSES, "Tell clan: " + a, "Include " + a + " bosses in those clan messages.", () -> Callouts.on(a), v -> Callouts.toggle(a)));

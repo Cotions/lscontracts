@@ -1,5 +1,6 @@
 package dev.lscontracts.mixin;
 
+import dev.lscontracts.PetSwap;
 import dev.lscontracts.SilentRefresh;
 import dev.lscontracts.Trackers;
 import net.minecraft.client.Minecraft;
@@ -44,16 +45,23 @@ public abstract class ClientPacketListenerMixin {
 		if (Minecraft.getInstance().isSameThread()) dev.lscontracts.ChatTags.onServerCompletions();
 	}
 
-	/** Hidden refresh: don't show the menu we asked for. Runs only on the game thread. */
+	/** Hidden refresh / manual pet swap: don't show the menu we asked for. Runs only on the game thread. */
 	@Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void lscontracts$openScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
 		if (!Minecraft.getInstance().isSameThread()) return;
-		if (SilentRefresh.onOpenScreen(packet.getContainerId(), packet.getTitle())) ci.cancel();
+		if (SilentRefresh.onOpenScreen(packet.getContainerId(), packet.getTitle())
+				|| PetSwap.onOpenScreen(packet.getType(), packet.getContainerId(), packet.getTitle())) ci.cancel();
 	}
 
 	@Inject(method = "handleContainerContent", at = @At("HEAD"), cancellable = true)
 	private void lscontracts$content(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
 		if (!Minecraft.getInstance().isSameThread()) return;
 		if (SilentRefresh.onContent(packet.containerId(), packet.items())) ci.cancel();
+	}
+
+	@Inject(method = "handleContainerContent", at = @At("TAIL"))
+	private void lscontracts$contentTail(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
+		if (!Minecraft.getInstance().isSameThread()) return;
+		PetSwap.onContent(packet.containerId());
 	}
 }

@@ -28,6 +28,8 @@ public final class ChatFilter {
 		if (overlay || !LsContracts.onLightSkies()) return true;
 		String n = Text.norm(message.getString()).replaceFirst("^\\[\\d{1,2}:\\d{2}(:\\d{2})?\\] ", "");
 		AfkWatch.onChat(n);
+		var self = Minecraft.getInstance().player;
+		Money.onChat(n, self == null ? "" : self.getName().getString(), System.currentTimeMillis());
 		if (ClanChat.onHelp(n)) return false;
 		if (!Callouts.allow(n)) return false;
 		if (State.saved.filterDrops && onlyHiddenDrops(n)) return false;

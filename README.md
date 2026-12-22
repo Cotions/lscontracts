@@ -3,12 +3,14 @@
 Client-side Fabric mod for the LightSkies server. It only reads what the server already shows you.
 
 - HUD cards for contracts, clan pursuits, boss timers, mining rate and tool progress
+- Money tracker: credits in the last minute, 10 minutes and hour, average per hour, XP, blocks per minute, and what paid (Forge Pet, tool passives, bosses...)
 - Alerts for rare drops, boss spawns, deaths and tool passives
-- AFK watch: screenshots and video (needs ffmpeg) when something hits you while AFK, plus a summary of what you got
+- AFK watch: screenshots when something hits you while AFK (optional video, off by default, needs ffmpeg), plus a summary of what you got
 - Relic finder: markers and distances for the relics you still need (coordinates from the [LightSkies wiki](https://lightskies.wiki.gg/wiki/S5/Relics))
 - Clan chat button and key (`/cc`), clan leave confirmation, command cooldown display
 - Chat `[tag]` suggestions, chat filter, hides pets (shows a pet icon instead)
-- Optional: tells your clan 60 seconds before a boss spawns (off by default; if several members use it, only one sends)
+- Fast manual pet swapper: press **R** (rebindable) to open a single-screen pet grid, click or press 1–9 to swap silently (even across `/pets` pages), right-click to pin favorites
+- Optional: tells your clan 60 seconds before a boss spawns (off by default; if several members use it, only one sends; also gives way to other mods that write "Fire Dragon is spawning in 60 seconds")
 - Optional: auto GG on store purchases, auto warp to bosses (off by default)
 
 ## Install

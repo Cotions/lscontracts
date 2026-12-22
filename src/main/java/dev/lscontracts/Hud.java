@@ -20,7 +20,7 @@ public final class Hud {
 	private static final int CARD = 0xC0121418, CARD_HEAD = 0xD01A1D23, TRACK = 0xFF2A2E36,
 			TEXT = 0xFFE8EAED, MUTED = 0xFF8A919C, GOOD = 0xFF4ADE80, WARN = 0xFFFACC15;
 	private static final int ACC_CONTRACTS = 0xFF38BDF8, ACC_PURSUITS = 0xFFA78BFA, ACC_BOSSES = 0xFFF87171,
-			ACC_MINED = 0xFF34D399, ACC_TOOL = 0xFFFBBF24, ACC_RELICS = 0xFF2DD4BF;
+			ACC_MINED = 0xFF34D399, ACC_TOOL = 0xFFFBBF24, ACC_RELICS = 0xFF2DD4BF, ACC_MONEY = 0xFFF59E0B;
 
 	private static final int ICON = 12, PAD = 4, ROW = 14, GAP = 3, MIN_W = 150;
 
@@ -47,6 +47,7 @@ public final class Hud {
 		if (s.showContracts) tasks(cards, "contracts", "Contracts", s.contracts, s.contractsSyncedAt, ACC_CONTRACTS, new ItemStack(Items.PAPER));
 		if (s.showPursuits) tasks(cards, "pursuits", "Pursuits", s.pursuits, s.pursuitsSyncedAt, ACC_PURSUITS, new ItemStack(Items.GOLDEN_HELMET));
 		if (s.showBosses) bosses(cards);
+		if (s.showMoney) money(cards);
 		if (s.showBlocks) mined(cards);
 		if (s.showTool) tool(cards, mc);
 		if (s.relicFinder && s.showRelics) relics(cards, mc);
@@ -56,6 +57,7 @@ public final class Hud {
 			placeholder(cards, s.showContracts, "contracts", "Contracts", ACC_CONTRACTS, Items.PAPER);
 			placeholder(cards, s.showPursuits, "pursuits", "Pursuits", ACC_PURSUITS, Items.GOLDEN_HELMET);
 			placeholder(cards, s.showBosses, "bosses", "Bosses", ACC_BOSSES, Items.CLOCK);
+			placeholder(cards, s.showMoney, "money", "Money", ACC_MONEY, Items.SUNFLOWER);
 			placeholder(cards, s.showBlocks, "mined", "Mined", ACC_MINED, Items.DIAMOND_PICKAXE);
 			placeholder(cards, s.showTool, "tool", "Tool", ACC_TOOL, Items.GOLD_INGOT);
 			placeholder(cards, s.relicFinder && s.showRelics, "relics", "Relics", ACC_RELICS, Items.BRUSH);
@@ -294,6 +296,33 @@ public final class Hud {
 			rows.add(new Row(ItemStack.EMPTY, "Nearby spawn", Bosses.mmss(left), "", left <= 30 ? WARN : TEXT, -1, left <= 30 ? WARN : 0xFF6B7280));
 		}
 		if (!rows.isEmpty()) out.add(new Card("bosses", "Bosses", "", ACC_BOSSES, new ItemStack(Items.CLOCK), rows));
+	}
+
+	private static List<Row> moneyRows = List.of();
+	private static long moneyAt;
+
+	static String moneyPeriod(double sec) {
+		return sec <= 0 ? "Since start" : sec == 60 ? "Last minute" : sec == 3600 ? "Last hour" : "Last " + Math.round(sec / 60) + " min";
+	}
+
+	private static void money(List<Card> out) {
+		if (!Money.started()) return;
+		long now = System.currentTimeMillis();
+		if (now - moneyAt > 500) {
+			moneyAt = now;
+			State.Saved s = State.saved;
+			Money.Window w = s.moneyPeriodSec <= 0 ? Money.session(now) : Money.last(s.moneyPeriodSec, now);
+			List<Row> rows = new ArrayList<>();
+			rows.add(Row.text(new ItemStack(Items.CLOCK), moneyPeriod(s.moneyPeriodSec), Money.fmt(w.credits()) + "☀", TEXT));
+			rows.add(Row.text(new ItemStack(Items.SUNFLOWER), "Per hour", Money.fmt(w.creditsPerHour()) + "☀/h", GOOD));
+			if (s.moneyBlocks) rows.add(Row.text(new ItemStack(Items.DIAMOND_PICKAXE), "Blocks", Math.round(w.blocksPerMinute()) + "/min", TEXT));
+			if (s.moneyXp) rows.add(Row.text(new ItemStack(Items.EXPERIENCE_BOTTLE), "XP", Money.fmt(w.xpPerHour()) + "/h", TEXT));
+			if (s.moneyLastBlock) rows.add(Row.text(new ItemStack(Items.STONE), "Last block", "+" + Money.fmt(Money.lastCredits) + "☀  +" + Money.fmt(Money.lastXp) + " XP", MUTED));
+			Money.Source forge = s.moneyForge ? Money.earned.get(Money.FORGE) : null;
+			if (forge != null) rows.add(Row.text(new ItemStack(Items.ANVIL), "Forge x" + forge.count, "+" + Money.fmt(forge.credits) + "☀", WARN));
+			moneyRows = rows;
+		}
+		out.add(new Card("money", "Money", "", ACC_MONEY, new ItemStack(Items.SUNFLOWER), moneyRows));
 	}
 
 	private static void mined(List<Card> out) {

@@ -88,7 +88,7 @@ public final class AfkRecorder {
 	public static void tick(Minecraft mc, boolean wanted) {
 		long now = System.currentTimeMillis();
 		boolean saving = saveAt > 0;
-		boolean want = State.saved.afkVideo && mc.player != null && (wanted || saving);
+		boolean want = State.saved.afkRecording && mc.player != null && (wanted || saving);
 		if (want && ffmpegOk == null) checkFfmpeg();
 		if (want && Boolean.FALSE.equals(ffmpegOk)) {
 			if (!warned && mc.player != null) {
@@ -204,7 +204,7 @@ public final class AfkRecorder {
 
 	/** A hit while AFK: save a clip once 15 more seconds are recorded. */
 	public static void onHit(State.AfkEntry entry, boolean newIncident) {
-		if (!State.saved.afkVideo || ffmpeg == null) return;
+		if (!State.saved.afkRecording || ffmpeg == null) return;
 		long now = System.currentTimeMillis();
 		if (newIncident || saveAt == 0) {
 			hitAt = now;

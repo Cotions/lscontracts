@@ -114,6 +114,7 @@ public final class ClanChat {
 		if (clanEcho == null || resendClan == null || !n.startsWith("clan commands")) return false;
 		if (System.currentTimeMillis() - clanEchoAt > 10_000) return false;
 		String m = resendClan;
+		if (m.startsWith("Boss alert: ")) return false; // automatic: never risk it landing in public chat
 		clanEcho = null;
 		resendClan = null;
 		setServer(true);

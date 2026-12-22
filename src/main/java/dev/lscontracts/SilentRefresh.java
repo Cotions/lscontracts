@@ -70,7 +70,8 @@ public final class SilentRefresh {
 		if (pursuitsDue >= 0 && tick - pursuitsAsked > GIVE_UP_TICKS) pursuitsDue = -1;
 
 		boolean free = mc.player != null && mc.getConnection() != null && Ui.screen(mc) == null
-				&& mc.player.isAlive() && tick - lastCombatTick > 20 * 12 && CommandGate.quietFor(QUIET_MS);
+				&& mc.player.isAlive() && tick - lastCombatTick > 20 * 12 && CommandGate.quietFor(QUIET_MS)
+				&& !PetSwap.busy();
 		if (!free) return;
 		if (contractsDue >= 0 && tick >= contractsDue) {
 			contractsDue = -1;

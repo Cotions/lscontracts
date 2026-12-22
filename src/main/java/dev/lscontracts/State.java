@@ -72,6 +72,10 @@ public final class State {
 		/** Pet from the last "You equipped X!" line, lowercase ("" = not seen yet). */
 		public String petName = "";
 		public boolean petEquipped = true;
+		/** Pets seen in /pets, lowercase without tier, for the fast pet picker. */
+		public List<String> knownPets = new ArrayList<>();
+		/** Pinned pets shown first in the pet picker (slots 1-9). */
+		public List<String> pinnedPets = new ArrayList<>();
 		/** Your last deaths (time + what the server said). */
 		public List<Death> deaths = new ArrayList<>();
 
@@ -82,7 +86,8 @@ public final class State {
 		public boolean afkShots = true;
 		public boolean afkShotsPvpOffOnly = true;
 		/** Rolling video while AFK; a hit saves ~30 s before + 15 s after (needs ffmpeg). */
-		public boolean afkVideo = true;
+		/* Was "afkVideo" (on by default); renamed so everyone starts with it off. */
+		public boolean afkRecording = false;
 		/** After a hit, turn the camera to the top suspect for ~3 s, then back. */
 		public boolean afkTurnToSuspect = true;
 		/** Summary of what you got while AFK, when you come back. */
@@ -96,10 +101,19 @@ public final class State {
 		public boolean showBosses = true;
 		public boolean showBlocks = true;
 		public int blockTypesShown = 5;
+		public boolean showMoney = true;
+		/** Period the money card shows, in seconds (0 = since you started). */
+		public int moneyPeriodSec = 600;
+		public boolean moneyBlocks = true;
+		public boolean moneyForge = true;
+		public boolean moneyXp = false;
+		public boolean moneyLastBlock = false;
 
 		/** Tell the clan about a boss 60 s before it spawns (one person with the mod sends it). */
 		public boolean bossCallouts = false;
 		public List<String> calloutMutedAreas = new ArrayList<>();
+		/** Player ids seen in a clan (clan chat showed up). Only these send callouts, so an alt without a clan never tries. */
+		public java.util.Set<String> inClan = new java.util.HashSet<>();
 
 		// Relic finder
 		/** Markers + card for the relics you still need in the area you're in. */
@@ -249,6 +263,8 @@ public final class State {
 		if (saved.mutedBossAreas == null) saved.mutedBossAreas = new ArrayList<>();
 		if (saved.autoWarpAreas == null) saved.autoWarpAreas = new ArrayList<>();
 		if (saved.petName == null) saved.petName = "";
+		if (saved.knownPets == null) saved.knownPets = new ArrayList<>();
+		if (saved.pinnedPets == null) saved.pinnedPets = new ArrayList<>();
 		if (saved.chatTagsLearned == null) saved.chatTagsLearned = new ArrayList<>();
 		if (saved.chatTagsBad == null) saved.chatTagsBad = new ArrayList<>();
 		if (saved.bossRespawnSec == null) saved.bossRespawnSec = new java.util.HashMap<>();
@@ -257,6 +273,7 @@ public final class State {
 		if (saved.cardPos == null) saved.cardPos = new java.util.HashMap<>();
 		if (saved.vaults == null) saved.vaults = new java.util.TreeMap<>();
 		if (saved.vaultsSeenAt == null) saved.vaultsSeenAt = new java.util.HashMap<>();
+		if (saved.inClan == null) saved.inClan = new java.util.HashSet<>();
 		if (saved.relicsFound == null) saved.relicsFound = new java.util.HashMap<>();
 		if (saved.relicCounts == null) saved.relicCounts = new java.util.HashMap<>();
 		if (saved.calloutMutedAreas == null) saved.calloutMutedAreas = new ArrayList<>();

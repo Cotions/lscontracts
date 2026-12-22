@@ -54,6 +54,7 @@ public final class Trackers {
 		State.sessionBlocks.merge(name, 1L, Long::sum);
 		if (state != null) State.sessionBlockIcons.putIfAbsent(name, new net.minecraft.world.item.ItemStack(state.getBlock().asItem()));
 		State.sessionBlockTotal++;
+		Money.onBlock(System.currentTimeMillis());
 	}
 
 	private static void confirmBlocks(Minecraft mc) {
@@ -115,12 +116,22 @@ public final class Trackers {
 		if (!n.isEmpty() && titlesLogged.size() < 100 && titlesLogged.add(kind + n.replaceAll("\\d", "#")))
 			LsContracts.LOG.info("[lscontracts] {}: {}", kind, n);
 		Deaths.onBar(text);
+		logMoney(kind, n);
 		if (n.contains("treasure")) toolProc(true);
 	}
 
 	private static void logShape(String kind, String n) {
 		// Log each new message shape once (digits masked) so formats can be checked later.
 		// Logging turned off: formats are known now, and some bars contain other players' names.
+	}
+
+	private static int petBarsLogged;
+	private static final java.util.Set<String> moneyShapes = new java.util.HashSet<>();
+
+	/** Bars and popups about credits that aren't the usual block bar: each new wording is logged once, so it can be checked. */
+	private static void logMoney(String kind, String n) {
+		if (n.contains("☀") && moneyShapes.size() < 100 && moneyShapes.add(n.replaceAll("[\\d,.]+", "#")))
+			LsContracts.LOG.info("[lscontracts] money {}: {}", kind, n);
 	}
 
 	/** Last tick you broke a block yourself. */
@@ -133,8 +144,15 @@ public final class Trackers {
 		Deaths.onBar(text);
 		SilentRefresh.onActionBar(n);
 		if (n.contains("treasure")) toolProc(true);
+		if (Money.onPetBar(n, System.currentTimeMillis())) { // before the block bar: a pet's "+N XP" isn't a block
+			if (petBarsLogged++ < 300) LsContracts.LOG.info("[lscontracts] pet bar: {}", n);
+			return;
+		}
 		java.util.regex.Matcher m = MINE_BAR.matcher(n);
-		if (!m.find()) return;
+		if (!m.find()) {
+			logMoney("action bar", n);
+			return;
+		}
 		lastActionBarTick = tick;
 		// Same text again means the bar was only re-sent (the xp total did not move): not a new block.
 		if (n.equals(lastBarText)) return;
@@ -147,7 +165,9 @@ public final class Trackers {
 		BlockState broke = takeRecentBreak();
 		// AFK stations send "+XP" without you breaking anything: no block, no tool progress.
 		// (A break in the last 2s still counts, for tools that break several blocks at once.)
-		if (broke == null && tick - lastLocalBreakTick > 40) return;
+		boolean mined = broke != null || tick - lastLocalBreakTick <= 40;
+		Money.onBar(n, xp, mined, System.currentTimeMillis());
+		if (!mined) return;
 		State.xpMined += xp;
 		State.add(TaskType.BLOCKS, 1);
 		countBlock(broke);

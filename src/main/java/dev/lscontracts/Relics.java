@@ -103,7 +103,7 @@ public final class Relics {
 		return mc.player == null ? null : WorldTimers.areaForZ(mc.player.getZ());
 	}
 
-	private static String me() {
+	static String me() {
 		Minecraft mc = Minecraft.getInstance();
 		return mc.player == null ? "" : mc.player.getUUID().toString();
 	}

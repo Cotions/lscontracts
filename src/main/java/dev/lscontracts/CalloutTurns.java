@@ -10,6 +10,7 @@ import java.util.Random;
  *  - Whoever sent the last callout goes first, right at 60 seconds.
  *  - Everyone else waits a few random seconds more, and stays quiet if a callout shows up meanwhile.
  *  - If two still cross, the second one is hidden.
+ *  - Other mods that call out bosses don't wait for anyone, so in areas they cover we always let them go first.
  * No game classes, so it can be tested alone.
  */
 final class CalloutTurns {
@@ -22,8 +23,11 @@ final class CalloutTurns {
 	private final Random random;
 	/** Area -> when its last callout appeared in clan chat / when we sent one / when we plan to. */
 	private final Map<String, Long> seen = new HashMap<>(), sent = new HashMap<>(), planned = new HashMap<>(), checked = new HashMap<>();
-	/** Who sent the last callout ("" = nobody yet). */
-	private String leader = "";
+	/** Area -> when another mod last called it out. */
+	private final Map<String, Long> otherMod = new HashMap<>();
+	private static final long OTHER_MOD_MS = 60 * 60_000;
+	/** Area -> who sent its last callout. */
+	private final Map<String, String> leader = new HashMap<>();
 
 	CalloutTurns(Random random) {
 		this.random = random;
@@ -41,7 +45,9 @@ final class CalloutTurns {
 		}
 		Long at = planned.get(area);
 		if (at == null) {
-			at = leader.equalsIgnoreCase(me) ? now : now + WAIT_MIN_MS + random.nextInt(WAIT_RANDOM_MS);
+			Long other = otherMod.get(area);
+			boolean first = me.equalsIgnoreCase(leader.get(area)) && (other == null || now - other > OTHER_MOD_MS);
+			at = first ? now : now + WAIT_MIN_MS + random.nextInt(WAIT_RANDOM_MS);
 			planned.put(area, at);
 		}
 		if (now < at) return false;
@@ -51,11 +57,12 @@ final class CalloutTurns {
 	}
 
 	/** A callout appeared in clan chat. False = this spawn was already called out, hide it. */
-	boolean heard(String area, String who, long now) {
+	boolean heard(String area, String who, boolean fromOtherMod, long now) {
 		planned.remove(area);
+		if (fromOtherMod) otherMod.put(area, now);
 		if (recent(seen.get(area), now)) return false;
 		seen.put(area, now);
-		leader = who;
+		leader.put(area, who);
 		return true;
 	}
 
@@ -72,6 +79,7 @@ final class CalloutTurns {
 		sent.clear();
 		planned.clear();
 		checked.clear();
-		leader = "";
+		otherMod.clear();
+		leader.clear();
 	}
 }
