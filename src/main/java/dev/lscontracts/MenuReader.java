@@ -85,9 +85,14 @@ public final class MenuReader {
 		else State.saved.pursuitsSyncedAt = System.currentTimeMillis();
 	}
 
-	/** Remembers warp entries from the /warp menu so the warp key can list them. Read-only. */
+	/**
+	 * Remembers warp entries from the /warp menu so the warp key can list them. Read-only.
+	 * A warp we already know stays in the list when the menu doesn't offer it (the dimension you're in can be
+	 * shown differently), and so do the warps that unlock before one you have (see State.fillWarps).
+	 */
 	private static void readWarps(AbstractContainerScreen<?> cs) {
 		List<String[]> found = new ArrayList<>();
+		List<String> lockedCmds = new ArrayList<>();
 		for (Slot slot : cs.getMenu().slots) {
 			if (slot.container instanceof Inventory) continue;
 			ItemStack st = slot.getItem();
@@ -97,10 +102,7 @@ public final class MenuReader {
 			String name = st.getHoverName().getString().replaceAll("§.", "").trim();
 			String n = Text.norm(name);
 			if (n.isEmpty() || n.contains("close") || n.contains("back") || n.contains("next") || n.contains("previous")) continue;
-			// Skip warps you haven't unlocked.
-			boolean locked = false;
-			for (String l : lore(st)) if (Text.norm(l).contains("not unlocked")) locked = true;
-			if (locked) continue;
+			if (isAccessItem(n)) continue;
 			// Prefer a "/warp x" hint in the lore; else the item name.
 			String cmd = null;
 			for (String l : lore(st)) {
@@ -108,16 +110,33 @@ public final class MenuReader {
 				if (m.find()) { cmd = m.group(1); break; }
 			}
 			if (cmd == null) cmd = n.replaceAll("[^a-z0-9_\\- ]", "").trim().replace(' ', '_');
-			if (!cmd.isEmpty()) found.add(new String[] {Text.norm(name).isEmpty() ? cmd : name, cmd});
+			if (cmd.isEmpty()) continue;
+			// Skip warps you haven't unlocked.
+			boolean locked = false;
+			for (String l : lore(st)) if (Text.norm(l).contains("not unlocked")) locked = true;
+			if (locked) lockedCmds.add(cmd);
+			else found.add(new String[] {name, cmd});
 		}
 		if (found.isEmpty()) return;
 		List<String[]> old = State.saved.warps;
+		for (int i = 0; i < old.size(); i++) {
+			String[] w = old.get(i);
+			if (lockedCmds.contains(w[1]) || isAccessItem(Text.norm(w[0])) || found.stream().anyMatch(f -> f[1].equals(w[1]))) continue;
+			found.add(Math.min(i, found.size()), w);
+		}
+		State.fillWarps(found);
 		boolean same = old.size() == found.size();
 		for (int i = 0; same && i < old.size(); i++) same = old.get(i)[1].equals(found.get(i)[1]) && old.get(i)[0].equals(found.get(i)[0]);
 		if (!same) {
 			State.saved.warps = found;
 			dirty = true;
+			LsContracts.LOG.info("[lscontracts] warps: {}, locked: {}", found.stream().map(f -> f[1]).toList(), lockedCmds);
 		}
+	}
+
+	/** "Deepmines Access" in the NPC's "Deepmines Warp" shop: something you buy, not a warp. */
+	private static boolean isAccessItem(String n) {
+		return n.endsWith(" access");
 	}
 
 	public static void saveIfDirty() {

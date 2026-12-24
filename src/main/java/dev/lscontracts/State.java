@@ -247,6 +247,23 @@ public final class State {
 		return FabricLoader.getInstance().getConfigDir().resolve("lscontracts.json");
 	}
 
+	/** Warps in the order they unlock. */
+	private static final List<String> WARP_ORDER = List.of("overworld", "deepmines", "beach", "heaven", "volcano", "frozen");
+
+	/** You can't unlock a warp without the ones before it: adds any missing before the furthest one in this list. */
+	static void fillWarps(List<String[]> warps) {
+		int furthest = -1;
+		for (String[] w : warps) furthest = Math.max(furthest, WARP_ORDER.indexOf(w[1]));
+		int at = 0;
+		for (int i = 0; i <= furthest; i++) {
+			String cmd = WARP_ORDER.get(i);
+			int have = -1;
+			for (int k = 0; k < warps.size(); k++) if (warps.get(k)[1].equals(cmd)) have = k;
+			if (have >= 0) at = have + 1;
+			else warps.add(at++, new String[] {Character.toUpperCase(cmd.charAt(0)) + cmd.substring(1), cmd});
+		}
+	}
+
 	public static void load() {
 		Path f = file();
 		if (Files.exists(f)) {
@@ -278,6 +295,7 @@ public final class State {
 		if (saved.relicCounts == null) saved.relicCounts = new java.util.HashMap<>();
 		if (saved.calloutMutedAreas == null) saved.calloutMutedAreas = new ArrayList<>();
 		if (saved.warps == null) saved.warps = new ArrayList<>();
+		fillWarps(saved.warps);
 		if (saved.hiddenDrops == null) saved.hiddenDrops = new ArrayList<>();
 		if (saved.relicHidden == null) saved.relicHidden = new ArrayList<>();
 		if (saved.deaths == null) saved.deaths = new ArrayList<>();
