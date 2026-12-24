@@ -102,7 +102,6 @@ public class LsContracts implements ClientModInitializer {
 		ClanChat.tick();
 		ClanGuard.tick(mc);
 		ChatTags.tick(mc);
-		AutoGG.tick(mc);
 		AutoWarp.tick(mc);
 		Alerts.tick(mc);
 		Deaths.tick(mc);

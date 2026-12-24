@@ -139,8 +139,6 @@ public final class State {
 		public int autoWarpLeadSec = 10;
 
 		// Chat
-		/** Say "gg" when a store purchase pays everyone who says GG a LightCoin. */
-		public boolean autoGG = true;
 		/** Suggest chat [tags] like [bal] while typing. */
 		public boolean chatTagSuggest = true;
 		/** Extra [tags] learned from your own messages (the server replaced them). */

@@ -11,7 +11,7 @@ Client-side Fabric mod for the LightSkies server. It only reads what the server 
 - Chat `[tag]` suggestions, chat filter, hides pets (shows a pet icon instead)
 - Fast manual pet swapper: press **R** (rebindable) to open a single-screen pet grid, click or press 1–9 to swap silently (even across `/pets` pages), right-click to pin favorites
 - Optional: tells your clan 60 seconds before a boss spawns (off by default; if several members use it, only one sends; also gives way to other mods that write "Fire Dragon is spawning in 60 seconds")
-- Optional: auto GG on store purchases, auto warp to bosses (off by default)
+- Optional: auto warp to bosses (off by default)
 
 ## Install
 

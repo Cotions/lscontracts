@@ -30,7 +30,6 @@ public final class ChatWatcher {
 		Relics.onChat(n);
 		Pets.onChat(n);
 		PetSwap.onChat(n);
-		AutoGG.onChat(n);
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		ChatTags.onChat(n, mc.player != null ? mc.player.getName().getString() : null);
 		Alerts.onChat(n, message.getString());

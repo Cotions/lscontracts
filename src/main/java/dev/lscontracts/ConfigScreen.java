@@ -246,7 +246,6 @@ public class ConfigScreen extends LsScreen {
 				() -> s.relicMarkers, v -> s.relicMarkers = (int) v));
 		o.add(new Toggle(RELICS, "Relics card", "Card with how many you found and the way to the nearest three.", () -> s.showRelics, v -> s.showRelics = v));
 
-		o.add(new Toggle(CHAT, "Auto GG", "Say gg when the server gives a free LightCoin for it.", () -> s.autoGG, v -> s.autoGG = v));
 		o.add(new Toggle(CHAT, "Suggest chat [tags]", "Tab-complete [bal], [item], [pt]... while typing in chat.", () -> s.chatTagSuggest, v -> s.chatTagSuggest = v));
 		o.add(new Action(CHAT, "Chat [tags] list", "See every [tag] the mod suggests (built in, learned from your messages, hidden because they didn't work). Add your own or hide one.",
 				"Open", c -> c.open(new ChatTagsScreen(c))));
