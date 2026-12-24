@@ -57,6 +57,8 @@ public final class Callouts {
 		if (!State.saved.bossCallouts || mc.player == null || !LsContracts.onLightSkies() || ++tick % 5 != 0) return;
 		if (!State.saved.inClan.contains(Relics.me())) return;
 		long now = System.currentTimeMillis();
+		// The server refuses commands in combat. With clan mode on the callout goes out as normal chat, which still works.
+		boolean blocked = SilentRefresh.inCombat() && !ClanChat.clanModeOn();
 		String me = mc.player.getName().getString();
 		for (Bosses.Boss b : Bosses.BOSSES.values()) {
 			String area = b.area.toLowerCase(Locale.ROOT);
@@ -66,6 +68,7 @@ public final class Callouts {
 				return;
 			}
 			if (b.alive || b.since <= 0 || !on(b.area) || !Bosses.showRow(b)) continue;
+			if (blocked) continue; // sent when combat ends, if there's still time
 			long left = b.respawnSec - (now - b.since) / 1000;
 			if (!turns.due(area, left, me, now)) continue;
 			String name = b.whichUnknown && b.partner != null ? "Archangel" : b.name;

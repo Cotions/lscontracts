@@ -44,6 +44,11 @@ public final class ClanChat {
 	private static long plainEchoAt;
 	private static String resendClan;
 
+	/** You turned the server's clan mode on ("/cc" alone): normal chat goes to the clan. False if off or not known yet. */
+	static boolean clanModeOn() {
+		return Boolean.TRUE.equals(serverOn);
+	}
+
 	private static String prefix() {
 		return "/" + State.saved.clanChatSendCommand + " ";
 	}

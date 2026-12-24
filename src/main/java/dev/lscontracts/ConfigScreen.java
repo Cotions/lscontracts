@@ -228,7 +228,7 @@ public class ConfigScreen extends LsScreen {
 		for (String a : areas) {
 			o.add(new Toggle(BOSSES, "Timer card: " + a, "Show " + a + " bosses on the bosses card.", () -> Bosses.areaShown(a), v -> Bosses.toggleArea(a)));
 		}
-		o.add(new Toggle(BOSSES, "Tell clan 60s before", "Sends \"Boss alert: Witch Queen in 60s (Overworld)\" in clan chat before a boss spawns, when you know its timer. If several clan members use this, only one sends it. Accounts without a clan never send.",
+		o.add(new Toggle(BOSSES, "Tell clan 60s before", "Sends \"Boss alert: Witch Queen in 60s (Overworld)\" in clan chat before a boss spawns, when you know its timer. If several clan members use this, only one sends it. In combat it only works if you typed /cc first (clan chat on). Accounts without a clan never send.",
 				() -> s.bossCallouts, v -> s.bossCallouts = v));
 		for (String a : areas) {
 			o.add(new Toggle(BOSSES, "Tell clan: " + a, "Include " + a + " bosses in those clan messages.", () -> Callouts.on(a), v -> Callouts.toggle(a)));
