@@ -1,11 +1,13 @@
 package dev.lscontracts;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -13,32 +15,73 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Search your own vaults (from what you've opened before), and see part-full stacks you could merge.
- * Clicking a result opens that vault with /pv N, same as typing it.
+ * A button for each of your PVs, a search through them (from what you've opened before),
+ * and part-full stacks you could merge. Enter opens the PV number you typed, or the first result.
  */
 public class VaultScreen extends LsScreen {
 	private static final int ROW = 18;
 	private EditBox search;
 	private final List<Line> lines = new ArrayList<>();
 	private int scroll;
+	/** Rows of PV buttons above the list. */
+	private int pvRows;
 
 	private record Line(ItemStack icon, String left, String right, int color, int vault) {}
 
 	public VaultScreen() {
-		super(Component.literal("Vault search"));
+		super(Component.literal("Player vaults"));
+		VaultSwitch.status = "";
 	}
 
 	@Override
 	protected void init() {
 		int w = Math.min(320, this.width - 20);
+		String typed = search == null ? "" : search.getValue();
 		search = new EditBox(this.font, this.width / 2 - w / 2, 28, w, 18, Component.literal("Search"));
-		search.setHint(Component.literal("Search your vaults..."));
+		search.setHint(Component.literal("Search your vaults, or type a PV number + Enter"));
 		search.setMaxLength(64);
+		search.setValue(typed);
 		search.setResponder(t -> rebuild());
 		addRenderableWidget(search);
 		setInitialFocus(search);
-		addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose()).bounds(this.width / 2 - 50, this.height - 26, 100, 20).build());
+		int perRow = Math.max(1, (w + 2) / 22), count = Vaults.count();
+		pvRows = Math.min((count + perRow - 1) / perRow, Math.max(1, (this.height - 130) / 18));
+		for (int i = 0; i < Math.min(count, pvRows * perRow); i++) {
+			int n = i + 1;
+			Button b = Button.builder(Component.literal(String.valueOf(n)), btn -> VaultSwitch.open(n))
+					.bounds(this.width / 2 - w / 2 + i % perRow * 22, 50 + i / perRow * 18, 20, 16).build();
+			b.active = !VaultSwitch.finding();
+			addRenderableWidget(b);
+		}
+		Button find = Button.builder(Component.literal("Find my PVs"), b -> VaultSwitch.find()).bounds(this.width / 2 - 103, this.height - 26, 100, 20)
+				.tooltip(Tooltip.create(Component.literal("Finds out how many PVs your rank has. Takes about 8 seconds. Use it again if your rank changes."))).build();
+		find.active = !VaultSwitch.finding();
+		addRenderableWidget(find);
+		addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose()).bounds(this.width / 2 + 3, this.height - 26, 100, 20).build());
 		rebuild();
+	}
+
+	/** The number of PVs changed, or finding them started or stopped. */
+	void refresh() {
+		clearWidgets();
+		init();
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (search.isFocused() && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+			String q = search.getValue().trim();
+			if (q.matches("[1-9]\\d?")) {
+				VaultSwitch.open(Integer.parseInt(q));
+				return true;
+			}
+			for (Line l : lines) {
+				if (l.vault() <= 0 || q.isEmpty()) continue;
+				VaultSwitch.open(l.vault());
+				return true;
+			}
+		}
+		return super.keyPressed(event);
 	}
 
 	private static ItemStack icon(State.VaultItem v) {
@@ -74,7 +117,7 @@ public class VaultScreen extends LsScreen {
 	}
 
 	private int listTop() {
-		return 54;
+		return 54 + pvRows * 18;
 	}
 
 	private int visibleRows() {
@@ -94,14 +137,14 @@ public class VaultScreen extends LsScreen {
 		if (event.y() < listTop() || i < 0 || i >= lines.size()) return false;
 		Line l = lines.get(i);
 		if (l.vault() <= 0) return false;
-		onClose();
-		LsContracts.send(this.minecraft, "pv " + l.vault());
+		VaultSwitch.open(l.vault());
 		return true;
 	}
 
 	@Override
 	protected void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		g.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
+		boolean note = !VaultSwitch.status.isEmpty();
+		g.centeredText(this.font, note ? VaultSwitch.status : this.title.getString(), this.width / 2, 12, note ? 0xFFFFD866 : 0xFFFFFFFF);
 		int w = Math.min(320, this.width - 20), x = this.width / 2 - w / 2;
 		int rows = visibleRows();
 		for (int r = 0; r < rows && r + scroll < lines.size(); r++) {

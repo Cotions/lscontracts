@@ -46,8 +46,9 @@ public final class MenuReader {
 		else if (title.contains("contract")) kind = Kind.CONTRACTS;
 		else {
 			if (title.contains("warp") || title.contains("dimension")) readWarps(cs);
-			else if (title.contains("pet")) PetSwap.learnFromMenu(cs.getMenu());
-			else if (Vaults.isVaultTitle(title) && Vaults.read(title, cs)) dirty = true;
+			else if (PetSwap.isPetsMenuTitle(title)) PetSwap.learnFromMenu(cs.getMenu());
+			else if (Vaults.isVaultTitle(title)) { if (Vaults.read(title, cs)) dirty = true; }
+			else ShopTracker.learnFromMenu(cs);
 			return;
 		}
 

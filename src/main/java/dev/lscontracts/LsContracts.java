@@ -6,9 +6,11 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,6 +53,8 @@ public class LsContracts implements ClientModInitializer {
 		pets = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.lscontracts.pets", InputConstants.KEY_R, cat));
 		Relics.init();
+		Christmas.init();
+		ShopTracker.init();
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.CHAT.register(ChatTags::onSend);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(ClanChat::allowChat);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(Vaults::onCommand);
@@ -64,17 +68,27 @@ public class LsContracts implements ClientModInitializer {
 			ClanChat.onJoin();
 			Pets.onJoin();
 			PetSwap.onJoin();
+			PetReminder.onJoin();
+			VaultSwitch.onJoin();
 			AfkWatch.onJoin();
 			CommandGate.reset();
 			Callouts.onJoin();
+			Daily.onJoin();
+			Christmas.onJoin();
+			Materials.onJoin();
 		});
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ClanChat::afterInit);
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ConfigScreen::afterInit);
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(VaultPanel::afterInit);
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ShopTracker::afterInit);
 
 		ClientTickEvents.END_CLIENT_TICK.register(LsContracts::tick);
 		ClientReceiveMessageEvents.GAME.register(ChatWatcher::onGame);
 		ClientReceiveMessageEvents.ALLOW_GAME.register(ChatFilter::allow);
-		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "relics"), Relics::render);
+		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "relics"), g -> {
+			Relics.render(g);
+			Christmas.render(g);
+		});
 		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), Hud::render);
 		Gfx.addHud(Identifier.fromNamespaceAndPath(MOD_ID, "alerts"), g -> {
 			if (LsContracts.onLightSkies()) {
@@ -107,6 +121,7 @@ public class LsContracts implements ClientModInitializer {
 		Deaths.tick(mc);
 		AfkWatch.tick(mc);
 		MiningRate.tick();
+		Materials.tick(mc);
 		Pets.tick(mc);
 		PetSwap.tick(mc);
 		Trackers.tick(mc);
@@ -115,7 +130,11 @@ public class LsContracts implements ClientModInitializer {
 		Daily.tick(mc);
 		WorldTimers.tick(mc);
 		Callouts.tick(mc); // after the timers are up to date
+		PetReminder.tick(mc); // same
+		VaultSwitch.tick(mc);
+		VaultPanel.tick(mc);
 		Relics.tick(mc);
+		Christmas.tick(mc);
 
 		// One key press sends one command, exactly like typing it. Nothing repeats or runs on its own.
 		while (openContracts.consumeClick()) send(mc, State.saved.contractsCommand);
@@ -144,6 +163,19 @@ public class LsContracts implements ClientModInitializer {
 			State.saved.hudVisible = !State.saved.hudVisible;
 			State.save();
 		}
+	}
+
+	/** How to open the pet swapper: "Press R" (your key), or "Use /pets" if it has no key. */
+	static String petsKey() {
+		return pets.isUnbound() ? "Use /pets" : "Press " + pets.getTranslatedKeyMessage().getString();
+	}
+
+	/** A line in your own chat. Nothing is sent. */
+	static void say(String text) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+		Ui.chat(mc).addClientSystemMessage(Component.literal("[LS HUD] ").withStyle(ChatFormatting.GOLD)
+				.append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
 	}
 
 	static void send(Minecraft mc, String command) {

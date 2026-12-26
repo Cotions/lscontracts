@@ -139,7 +139,10 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Action(MENU, "Clan pursuits", "Open the server's clan pursuits menu (/" + s.pursuitsCommand + ").", "Open", c -> c.runCommand(s.pursuitsCommand)));
 		o.add(new Action(MENU, "Warps", "Warp anywhere from a list.", "Open", c -> c.open(new WarpScreen())));
 		o.add(new Action(MENU, "Pet swapper", "Fast pet picker (click or 1-9, even across pages).", "Open", c -> c.open(new PetSwapScreen())));
-		o.add(new Action(MENU, "Vault search", "Find an item in your vaults.", "Open", c -> c.open(new VaultScreen())));
+		o.add(new Action(MENU, "PV switcher and search", "Open any of your PVs with one click, or find an item in them.", "Open", c -> c.open(new VaultScreen())));
+		o.add(new Toggle(MENU, "Buttons on PVs", "On an open PV: a button for each of your PVs, and Deposit, which moves every stack you carry that this PV already has some of (not tools or armor).",
+				() -> s.pvButtons, v -> s.pvButtons = v));
+		o.add(new Toggle(MENU, "Deposit from hotbar", "Deposit also takes stacks from your hotbar.", () -> s.pvDepositHotbar, v -> s.pvDepositHotbar = v));
 		o.add(new Action(MENU, "Clan chat", "Open chat in clan chat mode.", "Open", c -> ClanChat.openClanChat(c.minecraft)));
 		o.add(new Action(MENU, "Money tracker", "Credits, XP and blocks per hour, where the money came from, and everything that went off (Forge, Serendipity, pets...).", "Open", c -> c.open(new MoneyScreen(c))));
 		o.add(new Action(MENU, "Deaths", "Your last deaths: when, where and what killed you (" + s.deaths.size() + " saved).", "Open",
@@ -166,6 +169,10 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Choice(HUD, "Block types shown", "How many kinds of block the mined blocks card lists.",
 				new double[] {0, 3, 5, 8, 10}, v -> v == 0 ? "None" : String.valueOf((int) v), () -> s.blockTypesShown, v -> s.blockTypesShown = (int) v));
 		o.add(new Toggle(HUD, "Tool progress", "Your tool's passive counter (Heavenly offering...).", () -> s.showTool, v -> s.showTool = v));
+		o.add(new Toggle(HUD, "Mined materials", "Tracks compressed materials (Comp -> Omega) gained while mining this session + rate/h.", () -> s.showMaterials, v -> s.showMaterials = v));
+		o.add(new Action(HUD, "Reset materials", "Clear this session's mined materials totals.", "Reset", c -> Materials.reset()));
+		o.add(new Toggle(HUD, "Shop tracker", "Card showing tracked NPC shop goals, sub-item chains, and live progress from your inventory + PVs.", () -> s.showShopTracker, v -> s.showShopTracker = v));
+		o.add(new Action(HUD, "Shop tracker list", "Pick which learned shop items to track (you can also middle-click items inside any NPC shop).", "Open", c -> c.open(new ShopTrackerScreen(c))));
 
 		o.add(new Action(AFK, "AFK log", "Hits while AFK and AFK session summaries (" + s.afkLog.size() + " saved).", "Open",
 				c -> c.open(new AfkScreen(c))));
@@ -202,6 +209,17 @@ public class ConfigScreen extends LsScreen {
 				() -> s.alertTreasure, v -> s.alertTreasure = v));
 		o.add(new Toggle(ALERTS, "Deaths", "Flash when you die, with what killed you.", () -> s.alertDeaths, v -> s.alertDeaths = v));
 		o.add(new Toggle(ALERTS, "Daily reminder", "Tell you when your daily reward is ready.", () -> s.dailyAlert, v -> s.dailyAlert = v));
+		o.add(new Toggle(ALERTS, "Auto /daily", "Automatically runs /daily when your daily reward is ready (skipped while in combat).", () -> s.autoDaily, v -> s.autoDaily = v));
+		o.add(new Toggle(ALERTS, "Auto /claim", "Automatically runs /claim when your rank reward is ready (GALAXY+ rank). Learns your cooldown from the server and stops automatically on accounts without permission.",
+				() -> s.autoClaim, v -> {
+					s.autoClaim = v;
+					if (v) Daily.resetClaimForMe();
+				}));
+		o.add(new Toggle(ALERTS, "Auto /keyall", "Automatically runs /keyall when ready. Learns your cooldown from the server and stops automatically on accounts without permission.",
+				() -> s.autoKeyall, v -> {
+					s.autoKeyall = v;
+					if (v) Daily.resetKeyallForMe();
+				}));
 		o.add(new Toggle(ALERTS, "Sound", "Play a sound with the flashes.", () -> s.alertSound, v -> s.alertSound = v));
 		o.add(new Action(ALERTS, "Test flash", "Shows what a flash looks like.", "Test",
 				c -> Alerts.flash("RARE DROP!", "Test Key  (0.01%)", Alerts.GOLD)));
@@ -222,6 +240,24 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Toggle(PETS, "Hide pets", "Don't draw floating pets (yours and everyone else's).", () -> s.hidePets, v -> s.hidePets = v));
 		o.add(new Toggle(PETS, "Pet icon", "Your pet as an icon in the top right, next to your effects.", () -> s.petBadge, v -> s.petBadge = v));
 
+		List<String> bossPets = new ArrayList<>(PetSwap.orderedPets());
+		if (!s.bossPet.isEmpty() && !bossPets.contains(s.bossPet)) bossPets.add(0, s.bossPet);
+		bossPets.add(0, "");
+		double[] petIndex = new double[bossPets.size()];
+		for (int i = 0; i < petIndex.length; i++) petIndex[i] = i;
+		o.add(new Choice(PETS, "Boss pet reminder", "Flash and chat line telling you to put this pet on, 30 s before a boss spawns where you are. You swap it yourself. Pinned pets come first; a pet you don't own never reminds.",
+				petIndex, v -> v == 0 ? "OFF" : PetSwap.nice(bossPets.get((int) v)), () -> bossPets.indexOf(s.bossPet), v -> s.bossPet = bossPets.get((int) v)));
+		o.add(new Toggle(PETS, "Swap back reminder", "After the boss, tells you to put the pet you had before back on.", () -> s.petBackReminder, v -> s.petBackReminder = v));
+		List<String> minePets = new ArrayList<>(PetSwap.orderedPets());
+		if (!s.miningPet.isEmpty() && !s.miningPet.equals(PetReminder.ANY) && !minePets.contains(s.miningPet)) minePets.add(0, s.miningPet);
+		minePets.add(0, PetReminder.ANY);
+		minePets.add(0, "");
+		double[] mineIndex = new double[minePets.size()];
+		for (int i = 0; i < mineIndex.length; i++) mineIndex[i] = i;
+		o.add(new Choice(PETS, "Mining pet reminder", "Flash and chat line when you start mining with the wrong pet. \"Any\": only if your pet does nothing for mining. Or pick the one pet you want on. You swap it yourself.",
+				mineIndex, v -> v == 0 ? "OFF" : v == 1 ? "Any" : PetSwap.nice(minePets.get((int) v)), () -> minePets.indexOf(s.miningPet), v -> s.miningPet = minePets.get((int) v)));
+		o.add(new Action(PETS, "Test reminder", "Shows what the boss pet reminder looks like.", "Test", c -> PetReminder.test()));
+
 		o.add(new Action(BOSSES, "Per boss settings", "Alerts, timers and auto warp for each boss.", "Open", c -> c.open(new BossesScreen(c))));
 		Set<String> areas = new LinkedHashSet<>();
 		for (Bosses.Boss b : Bosses.BOSSES.values()) areas.add(b.area);
@@ -237,10 +273,14 @@ public class ConfigScreen extends LsScreen {
 				new double[] {0, 5, 10, 15, 30}, v -> v == 0 ? "When it spawns" : (int) v + "s before",
 				() -> s.autoWarpLeadSec, v -> s.autoWarpLeadSec = (int) v));
 
-		o.add(new Toggle(RELICS, "Relic finder", "Point to the relics you still need in the area you're in. Also on a key (N unless you changed it).",
+		o.add(new Toggle(RELICS, "Relic finder", "Point to the relics you still need in the area you're in (or Christmas quest spots in Christmas). Also on a key (N unless you changed it).",
 				() -> s.relicFinder, v -> s.relicFinder = v));
 		o.add(new Action(RELICS, "Relic list", "Every relic with its coordinates. Relics you click in the world are ticked off by themselves, ones you already had too. Tick others by hand here.",
 				"Open", c -> c.open(new RelicsScreen(c))));
+		o.add(new Action(RELICS, "Christmas quests", "Reindeer, Rudolph, Gifts (Special Delivery), and Naughty List Pages. Toggle categories, reset a tab, or tick spots by hand.",
+				"Open", c -> c.open(new ChristmasScreen(c))));
+		o.add(new Toggle(RELICS, "Santa present beams", "Show a vertical beam through walls where Santa drops a present in Christmas.",
+				() -> s.santaBeams, v -> s.santaBeams = v));
 		o.add(new Choice(RELICS, "Markers on screen", "How many of the nearest relics get a marker you can see through walls.",
 				new double[] {0, 1, 3, 5, 10, 1000}, v -> v == 0 ? "None" : v >= 1000 ? "All" : String.valueOf((int) v),
 				() -> s.relicMarkers, v -> s.relicMarkers = (int) v));

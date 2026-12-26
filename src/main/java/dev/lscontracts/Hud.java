@@ -50,7 +50,12 @@ public final class Hud {
 		if (s.showMoney) money(cards);
 		if (s.showBlocks) mined(cards);
 		if (s.showTool) tool(cards, mc);
-		if (s.relicFinder && s.showRelics) relics(cards, mc);
+		if (s.showMaterials) materials(cards);
+		if (s.showShopTracker) shopTracker(cards, mc);
+		if (s.relicFinder && s.showRelics) {
+			if (Christmas.here(mc)) christmas(cards, mc);
+			else relics(cards, mc);
+		}
 		String daily = s.dailyAlert ? Daily.status() : null;
 		if (editing) {
 			// Show every enabled card while moving, even ones with nothing to show yet.
@@ -60,6 +65,8 @@ public final class Hud {
 			placeholder(cards, s.showMoney, "money", "Money", ACC_MONEY, Items.SUNFLOWER);
 			placeholder(cards, s.showBlocks, "mined", "Mined", ACC_MINED, Items.DIAMOND_PICKAXE);
 			placeholder(cards, s.showTool, "tool", "Tool", ACC_TOOL, Items.GOLD_INGOT);
+			placeholder(cards, s.showMaterials, "materials", "Materials", 0xFFA78BFA, Items.CHEST);
+			placeholder(cards, s.showShopTracker, "shop", "Shop Tracker", 0xFF38BDF8, Items.EMERALD);
 			placeholder(cards, s.relicFinder && s.showRelics, "relics", "Relics", ACC_RELICS, Items.BRUSH);
 			if (daily == null && s.dailyAlert) daily = "?";
 		}
@@ -372,6 +379,59 @@ public final class Hud {
 			}
 		}
 		out.add(new Card("relics", "Relics", area, ACC_RELICS, new ItemStack(Items.BRUSH), rows));
+	}
+
+	private static void christmas(List<Card> out, Minecraft mc) {
+		List<Row> rows = new ArrayList<>();
+		for (String cat : Christmas.categories()) {
+			if (!Christmas.visible(cat)) continue;
+			int total = Christmas.in(cat).size();
+			if (total == 0) continue;
+			int found = Christmas.foundCount(cat);
+			double ratio = (double) found / total;
+			rows.add(new Row(ItemStack.EMPTY, cat, found + " / " + total, (int) Math.floor(ratio * 100) + "%",
+					found >= total ? GOOD : Christmas.color(cat), ratio, 0));
+		}
+		List<Christmas.Spot> near = Christmas.nearest();
+		for (int i = 0; i < Math.min(3, near.size()); i++) {
+			Christmas.Spot s = near.get(i);
+			int dy = (int) Math.round(s.center().y - mc.player.getEyeY());
+			String height = Math.abs(dy) < 3 ? "" : (dy > 0 ? "  up " : "  down ") + Math.abs(dy);
+			rows.add(Row.text(ItemStack.EMPTY, Christmas.shortLabel(s.category()) + " " + s.number(),
+					Christmas.distance(mc, s) + "m " + Christmas.arrow(mc, s) + height, i == 0 ? Christmas.color(s.category()) : MUTED));
+		}
+		if (rows.isEmpty()) rows.add(Row.text(ItemStack.EMPTY, "All Christmas categories hidden", "", MUTED));
+		out.add(new Card("relics", "Christmas", "Quests", 0xFFF87171, new ItemStack(Items.SPRUCE_SAPLING), rows));
+	}
+
+	private static void materials(List<Card> out) {
+		List<Materials.Row> top = Materials.top(5);
+		if (top.isEmpty()) return;
+		List<Row> rows = new ArrayList<>();
+		for (Materials.Row r : top) {
+			String val = "+" + Materials.formatUnits(r.sessionUnits());
+			String pct = r.perHour() >= 1 ? Materials.formatRate(r.perHour()) : "";
+			rows.add(new Row(ItemStack.EMPTY, r.name(), val, pct, TEXT, -1, 0));
+		}
+		out.add(new Card("materials", "Materials", "Session", 0xFFA78BFA, new ItemStack(Items.CHEST), rows));
+	}
+
+	private static void shopTracker(List<Card> out, Minecraft mc) {
+		List<ShopTracker.Resolved> items = ShopTracker.resolved(mc);
+		if (items.isEmpty()) return;
+		List<Row> rows = new ArrayList<>();
+		for (ShopTracker.Resolved res : items) {
+			String hdrVal = res.credits() > 0 ? Money.fmt(res.credits()) + "☀" : "";
+			String hdrPct = (int) Math.floor(res.overallRatio() * 100) + "%";
+			rows.add(new Row(new ItemStack(Items.EMERALD), res.name(), hdrVal, hdrPct,
+					res.overallRatio() >= 1.0 ? GOOD : 0xFF38BDF8, res.overallRatio(), 0));
+			for (ShopTracker.Line l : res.lines()) {
+				rows.add(new Row(ItemStack.EMPTY, "  " + l.label(), l.progress(),
+						l.done() ? "✓" : (int) Math.floor(l.ratio() * 100) + "%",
+						l.done() ? GOOD : MUTED, l.done() ? -1 : l.ratio(), 0));
+			}
+		}
+		out.add(new Card("shop", "Shop Tracker", items.size() + " goal" + (items.size() == 1 ? "" : "s"), 0xFF38BDF8, new ItemStack(Items.EMERALD), rows));
 	}
 
 	private static String ago(long t) {

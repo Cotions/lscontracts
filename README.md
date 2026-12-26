@@ -10,6 +10,9 @@ Client-side Fabric mod for the LightSkies server. It only reads what the server 
 - Clan chat button and key (`/cc`), clan leave confirmation, command cooldown display
 - Chat `[tag]` suggestions, chat filter, hides pets (shows a pet icon instead)
 - Fast manual pet swapper: press **R** (rebindable) to open a single-screen pet grid, click or press 1–9 to swap silently (even across `/pets` pages), right-click to pin favorites
+- Boss pet reminder: a flash and a chat line telling you to put your boss pet on 30 seconds before a boss spawns where you are, and to put your other pet back after (Halo Pet unless you pick another; it never swaps for you)
+- Mining pet reminder: the same alert when you start mining with a pet that only helps in fights, or with no pet (or pick the one pet you want on)
+- Player vaults: a button for each PV on an open vault and on the PV screen (**V**, or type a number + Enter), "Find my PVs" to count how many your rank has, and **Deposit** to move every stack you carry that the open PV already has some of
 - Optional: tells your clan 60 seconds before a boss spawns (off by default; if several members use it, only one sends; also gives way to other mods that write "Fire Dragon is spawning in 60 seconds")
 - Optional: auto warp to bosses (off by default)
 

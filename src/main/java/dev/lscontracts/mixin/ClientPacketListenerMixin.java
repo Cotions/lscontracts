@@ -45,11 +45,12 @@ public abstract class ClientPacketListenerMixin {
 		if (Minecraft.getInstance().isSameThread()) dev.lscontracts.ChatTags.onServerCompletions();
 	}
 
-	/** Hidden refresh / manual pet swap: don't show the menu we asked for. Runs only on the game thread. */
+	/** Hidden refresh / manual pet swap / counting your PVs: don't show the menu we asked for. Runs only on the game thread. */
 	@Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void lscontracts$openScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
 		if (!Minecraft.getInstance().isSameThread()) return;
 		if (SilentRefresh.onOpenScreen(packet.getContainerId(), packet.getTitle())
+				|| dev.lscontracts.VaultSwitch.onOpenScreen(packet.getContainerId(), packet.getTitle())
 				|| PetSwap.onOpenScreen(packet.getType(), packet.getContainerId(), packet.getTitle())) ci.cancel();
 	}
 

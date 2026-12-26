@@ -76,6 +76,16 @@ public final class State {
 		public List<String> knownPets = new ArrayList<>();
 		/** Pinned pets shown first in the pet picker (slots 1-9). */
 		public List<String> pinnedPets = new ArrayList<>();
+		/** Pet to wear at bosses, for the reminder ("" = no reminder). Only used if it's in knownPets. */
+		public String bossPet = "halo pet";
+		/** After the boss, remind you to put petBeforeBoss back on. */
+		public boolean petBackReminder = true;
+		/** Pet you had on before the boss pet. */
+		public String petBeforeBoss = "";
+		/** Mining reminder: "" = off, "any" = any pet that helps mining is fine, or the one pet you want on. */
+		public String miningPet = PetReminder.ANY;
+		/** Last mining pet you had on, to suggest it. */
+		public String lastMiningPet = "";
 		/** Your last deaths (time + what the server said). */
 		public List<Death> deaths = new ArrayList<>();
 
@@ -125,6 +135,12 @@ public final class State {
 		public Map<String, java.util.Set<String>> relicsFound = new java.util.HashMap<>();
 		/** Player id -> area -> the server's own count ("Found 40/125"). */
 		public Map<String, Map<String, Integer>> relicCounts = new java.util.HashMap<>();
+		/** Player id -> found Christmas quest spots as "Category:x y z". */
+		public Map<String, java.util.Set<String>> christmasFound = new java.util.HashMap<>();
+		/** Christmas quest categories hidden from markers/HUD. */
+		public java.util.Set<String> christmasHidden = new java.util.HashSet<>();
+		/** Draw a vertical beam through walls where Santa drops a present in Christmas. */
+		public boolean santaBeams = true;
 
 		// Bosses
 		public List<String> hiddenBossAreas = new ArrayList<>();
@@ -146,10 +162,21 @@ public final class State {
 		/** [tags] you sent that the server left as plain text: not real, so not suggested. */
 		public List<String> chatTagsBad = new ArrayList<>();
 
-		// Daily reward reminder (alert only)
+		// Daily, rank (/claim), and /keyall rewards
 		public boolean dailyAlert = true;
+		public boolean autoDaily = false;
+		public boolean autoClaim = false;
+		public boolean autoKeyall = false;
 		public long dailyReadyAt;
 		public boolean dailyAlerted;
+		/** Player id -> next /claim ready time (epoch ms). */
+		public Map<String, Long> claimReadyAt = new java.util.HashMap<>();
+		/** Player ids that don't have permission for /claim (e.g. below GALAXY rank). */
+		public java.util.Set<String> claimNoPerm = new java.util.HashSet<>();
+		/** Player id -> next /keyall ready time (epoch ms). */
+		public Map<String, Long> keyallReadyAt = new java.util.HashMap<>();
+		/** Player ids that don't have permission for /keyall. */
+		public java.util.Set<String> keyallNoPerm = new java.util.HashSet<>();
 
 		/** Warp names seen in the /warp menu (display name, command name). */
 		public List<String[]> warps = new ArrayList<>();
@@ -164,6 +191,19 @@ public final class State {
 		/** Your own player vaults as last seen: vault number -> items. */
 		public Map<Integer, List<VaultItem>> vaults = new java.util.TreeMap<>();
 		public Map<Integer, Long> vaultsSeenAt = new java.util.HashMap<>();
+		/** Player id -> how many vaults the rank gives, once "Find my PVs" was used. */
+		public Map<String, Integer> pvCount = new java.util.HashMap<>();
+		/** PV numbers and the Deposit button on an open vault. */
+		public boolean pvButtons = true;
+		public boolean pvDepositHotbar = true;
+
+		// Shop goal tracker & compressed materials HUD
+		public boolean showShopTracker = true;
+		public boolean showMaterials = true;
+		/** Normalised item name -> shop recipe (learned automatically when opening NPC shops). */
+		public Map<String, ShopTracker.Recipe> shopRecipes = new java.util.LinkedHashMap<>();
+		/** Normalised keys of shop items currently pinned to the HUD tracker. */
+		public List<String> trackedShopItems = new ArrayList<>();
 	}
 
 	public static final class Death {
@@ -288,9 +328,22 @@ public final class State {
 		if (saved.cardPos == null) saved.cardPos = new java.util.HashMap<>();
 		if (saved.vaults == null) saved.vaults = new java.util.TreeMap<>();
 		if (saved.vaultsSeenAt == null) saved.vaultsSeenAt = new java.util.HashMap<>();
+		if (saved.pvCount == null) saved.pvCount = new java.util.HashMap<>();
+		if (saved.bossPet == null) saved.bossPet = "";
+		if (saved.petBeforeBoss == null) saved.petBeforeBoss = "";
+		if (saved.miningPet == null) saved.miningPet = "";
+		if (saved.lastMiningPet == null) saved.lastMiningPet = "";
 		if (saved.inClan == null) saved.inClan = new java.util.HashSet<>();
 		if (saved.relicsFound == null) saved.relicsFound = new java.util.HashMap<>();
 		if (saved.relicCounts == null) saved.relicCounts = new java.util.HashMap<>();
+		if (saved.christmasFound == null) saved.christmasFound = new java.util.HashMap<>();
+		if (saved.christmasHidden == null) saved.christmasHidden = new java.util.HashSet<>();
+		if (saved.claimReadyAt == null) saved.claimReadyAt = new java.util.HashMap<>();
+		if (saved.claimNoPerm == null) saved.claimNoPerm = new java.util.HashSet<>();
+		if (saved.keyallReadyAt == null) saved.keyallReadyAt = new java.util.HashMap<>();
+		if (saved.keyallNoPerm == null) saved.keyallNoPerm = new java.util.HashSet<>();
+		if (saved.shopRecipes == null) saved.shopRecipes = new java.util.LinkedHashMap<>();
+		if (saved.trackedShopItems == null) saved.trackedShopItems = new ArrayList<>();
 		if (saved.calloutMutedAreas == null) saved.calloutMutedAreas = new ArrayList<>();
 		if (saved.warps == null) saved.warps = new ArrayList<>();
 		fillWarps(saved.warps);

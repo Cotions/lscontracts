@@ -148,6 +148,7 @@ public final class Pets {
 		}
 		Matcher m = EQUIPPED.matcher(n);
 		if (m.find() && PET_NAME.matcher(m.group(1)).find()) {
+			PetReminder.onEquip(State.saved.petName, m.group(1));
 			State.saved.petName = m.group(1).replaceAll("(?i)\\s*\\[tier\\s*\\d+\\]", "").trim();
 			State.saved.petEquipped = true;
 			ownStack = ItemStack.EMPTY; // pick up the new one's look on the next scan

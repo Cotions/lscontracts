@@ -40,14 +40,41 @@ public final class Vaults {
 		return n.contains("vault") || n.startsWith("pv ") || n.equals("pv") || n.startsWith("pv#");
 	}
 
+	/** Number of the vault with this (normalised) menu title, or -1. */
+	static int number(String title) {
+		Matcher m = TITLE_NUM.matcher(title);
+		if (m.find()) return Integer.parseInt(m.group(1));
+		return lastCommandVault > 0 && System.currentTimeMillis() - lastCommandAt < 60_000 ? lastCommandVault : -1;
+	}
+
+	/** How many vaults you have. Until "Find my PVs" was used: up to the highest one you've opened. */
+	static int count() {
+		Integer n = State.saved.pvCount.get(Relics.me());
+		if (n != null) return n;
+		int max = 1;
+		for (int v : State.saved.vaults.keySet()) max = Math.max(max, v);
+		return max;
+	}
+
+	static boolean countKnown() {
+		return State.saved.pvCount.containsKey(Relics.me());
+	}
+
+	/** The server said you don't have this one (your rank ended?). */
+	static void missing(int num) {
+		if (!countKnown() || num > count()) return;
+		State.saved.pvCount.put(Relics.me(), num - 1);
+		State.save();
+	}
+
 	/** Called every few ticks while a vault menu is open. Returns true if something changed. */
 	public static boolean read(String title, AbstractContainerScreen<?> cs) {
 		if (lastCommandOther && System.currentTimeMillis() - lastCommandAt < 120_000) return false;
-		int num = -1;
-		Matcher m = TITLE_NUM.matcher(title);
-		if (m.find()) num = Integer.parseInt(m.group(1));
-		else if (lastCommandVault > 0 && System.currentTimeMillis() - lastCommandAt < 60_000) num = lastCommandVault;
+		int num = number(title);
 		if (num <= 0) return false;
+		Integer count = State.saved.pvCount.get(Relics.me());
+		boolean more = count != null && num > count; // better rank than when you used "Find my PVs"
+		if (more) State.saved.pvCount.put(Relics.me(), num);
 
 		List<State.VaultItem> items = new ArrayList<>();
 		for (Slot slot : cs.getMenu().slots) {
@@ -64,7 +91,7 @@ public final class Vaults {
 		}
 		List<State.VaultItem> old = State.saved.vaults.get(num);
 		State.saved.vaultsSeenAt.put(num, System.currentTimeMillis());
-		if (old != null && same(old, items)) return false;
+		if (old != null && same(old, items)) return more;
 		State.saved.vaults.put(num, items);
 		return true;
 	}

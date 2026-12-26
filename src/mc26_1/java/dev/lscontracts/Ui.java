@@ -20,6 +20,10 @@ public final class Ui {
 		return mc.gui.getBossOverlay();
 	}
 
+	public static net.minecraft.client.gui.components.ChatComponent chat(Minecraft mc) {
+		return mc.gui.getChat();
+	}
+
 	public static net.minecraft.client.Camera camera(Minecraft mc) {
 		return mc.gameRenderer.getMainCamera();
 	}

@@ -1,11 +1,13 @@
 package dev.lscontracts;
 
+import dev.lscontracts.mixin.SlotClickInvoker;
 import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -13,8 +15,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ClientboundCustomChatCompletionsPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 
-/** Drawing, sound and suggestion calls that changed in Minecraft 26.4 (this copy: 26.1 to 26.3). */
+/** Drawing, sound, suggestion and slot click calls that changed in Minecraft 26.4 (this copy: 26.1 to 26.3). */
 public final class Gfx {
 	private Gfx() {}
 
@@ -36,5 +40,10 @@ public final class Gfx {
 
 	public static void addHud(Identifier id, Consumer<GuiGraphicsExtractor> draw) {
 		HudElementRegistry.addLast(id, (g, d) -> draw.accept(g));
+	}
+
+	/** Shift-click, the same way the game does it, so mods that lock slots (ItemLocks) can still refuse it. */
+	public static void quickMove(AbstractContainerScreen<?> screen, Slot slot) {
+		((SlotClickInvoker) screen).lscontracts$slotClicked(slot, slot.index, 0, ContainerInput.QUICK_MOVE);
 	}
 }

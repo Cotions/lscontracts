@@ -54,6 +54,10 @@ public final class WorldTimers {
 			if (left < 0) continue;
 			String spot = spotKey(mc, l.pos);
 			recentSpots.put(spot, now);
+			if (l.pos.distanceToSqr(mc.player.position()) < ARENA_SQ) {
+				arenaLeft = left;
+				arenaAt = now;
+			}
 			if (l.pos.distanceToSqr(mc.player.position()) < NEAR_SQ) {
 				String known = State.saved.timerSpots.get(spot);
 				markNear(known != null ? known : areaForZ(l.pos.z));
@@ -91,6 +95,10 @@ public final class WorldTimers {
 	}
 
 	private static final double NEAR_SQ = 80 * 80;
+	/** This close to the altar's countdown = in the arena. */
+	private static final double ARENA_SQ = 48 * 48;
+	/** Countdown of the arena you're in (seconds), and when it was read. */
+	static long arenaLeft, arenaAt;
 	/** Boss area -> last time its timer, name or boss bar was right by you. */
 	private static final java.util.Map<String, Long> nearSeen = new java.util.HashMap<>();
 

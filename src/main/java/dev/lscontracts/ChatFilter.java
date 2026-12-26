@@ -32,6 +32,7 @@ public final class ChatFilter {
 		Money.onChat(n, self == null ? "" : self.getName().getString(), System.currentTimeMillis());
 		if (ClanChat.onHelp(n)) return false;
 		if (!Callouts.allow(n)) return false;
+		if (!VaultSwitch.allow(n)) return false;
 		if (State.saved.filterDrops && onlyHiddenDrops(n)) return false;
 		if (State.saved.filterPetProcs) {
 			Matcher p = PET_PROC.matcher(n);

@@ -87,6 +87,10 @@ public final class Relics {
 		return InteractionResult.PASS;
 	}
 
+	static Vec3 lastClickPos() {
+		return lastClick != null && System.currentTimeMillis() - lastClickAt < CLICK_MS ? lastClick : null;
+	}
+
 	// ---------- list ----------
 
 	static Set<String> areas() {
@@ -185,7 +189,7 @@ public final class Relics {
 	// ---------- finder ----------
 
 	static void tick(Minecraft mc) {
-		if (!State.saved.relicFinder || mc.player == null) {
+		if (!State.saved.relicFinder || mc.player == null || Christmas.here(mc)) {
 			nearest = List.of();
 			tick = 0;
 			return;
@@ -227,7 +231,7 @@ public final class Relics {
 	static void render(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
 		int n = Math.min(State.saved.relicMarkers, nearest.size());
-		if (!State.saved.relicFinder || n <= 0 || mc.player == null || !LsContracts.onLightSkies()) return;
+		if (!State.saved.relicFinder || n <= 0 || mc.player == null || Christmas.here(mc) || !LsContracts.onLightSkies()) return;
 		var cam = Ui.camera(mc);
 		if (!cam.isInitialized()) return;
 		Vec3 eye = cam.position();

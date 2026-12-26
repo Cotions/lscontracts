@@ -28,6 +28,7 @@ public final class ChatWatcher {
 
 		if (ClanChat.onChat(n)) return;
 		Relics.onChat(n);
+		Christmas.onChat(n);
 		Pets.onChat(n);
 		PetSwap.onChat(n);
 		var mc = net.minecraft.client.Minecraft.getInstance();

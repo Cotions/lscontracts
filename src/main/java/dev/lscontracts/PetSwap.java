@@ -139,7 +139,7 @@ public final class PetSwap {
 	public static boolean onOpenScreen(MenuType<?> type, int containerId, Component title) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return false;
-		boolean pets = Text.norm(title.getString()).contains("pet");
+		boolean pets = isPetsMenuTitle(Text.norm(title.getString()));
 		if (pets && mode != null && (stage == Stage.WAIT_MENU || stage == Stage.WAIT_EQUIP)) {
 			hidden = type.create(containerId, mc.player.getInventory());
 			mc.player.containerMenu = hidden;
@@ -179,7 +179,7 @@ public final class PetSwap {
 		}
 		if (mode != null && now - stageAt > TIMEOUT_MS) {
 			if (mode == Mode.SCAN && !pagesSeen.isEmpty()) {
-				finishScan(mc);
+				finishScan(mc, false);
 			} else {
 				String why = stage == Stage.WAIT_EQUIP ? "no equip reply"
 						: pagesSeen.isEmpty() ? "/pets didn't open" : "next page didn't load";
@@ -289,7 +289,7 @@ public final class PetSwap {
 		boolean loop = pagesSeen.contains(seen);
 		pagesSeen.add(seen);
 		if (loop || next == null || pagesSeen.size() >= MAX_PAGES) {
-			if (mode == Mode.SCAN) finishScan(mc);
+			if (mode == Mode.SCAN) finishScan(mc, !loop && next == null);
 			else fail(mc, nice(target) + " wasn't found in /pets");
 			return;
 		}
@@ -315,7 +315,18 @@ public final class PetSwap {
 		return lore.contains("next page");
 	}
 
-	private static void finishScan(Minecraft mc) {
+	private static void finishScan(Minecraft mc, boolean complete) {
+		if (complete) {
+			List<String> all = new ArrayList<>();
+			for (List<String> page : pagesSeen) {
+				for (String p : page) if (!all.contains(p)) all.add(p);
+			}
+			if (!all.isEmpty()) {
+				State.saved.knownPets.clear();
+				State.saved.knownPets.addAll(all);
+				State.save();
+			}
+		}
 		int count = State.saved.knownPets.size();
 		overlay(mc, "Saved " + count + (count == 1 ? " pet" : " pets"));
 		stop(mc, true);
@@ -347,13 +358,22 @@ public final class PetSwap {
 
 	// ---------------------------------------------------------------- learning from manual /pets
 
+	/** True only for the player's /pets menu, not /petlist, pet shops, eggs, crates, or trails. */
+	public static boolean isPetsMenuTitle(String title) {
+		if (!title.contains("pet")) return false;
+		if (title.contains("list") || title.contains("shop") || title.contains("egg")
+				|| title.contains("crate") || title.contains("trail") || title.contains("index")
+				|| title.contains("info")) return false;
+		return true;
+	}
+
 	/** Called by MenuReader while the player has /pets open manually. Read-only. */
 	public static void learnFromMenu(AbstractContainerMenu menu) {
 		List<String> seen = new ArrayList<>();
 		for (Slot slot : menu.slots) {
 			if (slot.container instanceof Inventory) continue;
 			ItemStack st = slot.getItem();
-			String key = extractPetKey(st);
+			String key = extractOwnedPetKey(st);
 			if (key == null) continue;
 			seen.add(key);
 			icons.put(key, st.copy());
@@ -387,6 +407,15 @@ public final class PetSwap {
 			return key;
 		}
 		return null;
+	}
+
+	/** Stricter check for manually opened menus: requires equip/unequip lore so unowned pets in /petlist are never saved. */
+	static String extractOwnedPetKey(ItemStack st) {
+		String key = extractPetKey(st);
+		if (key == null) return null;
+		String lore = loreText(st);
+		if (!lore.contains("equip") && !lore.contains("unequip")) return null;
+		return key;
 	}
 
 	private static boolean isValidPetKey(String key) {
