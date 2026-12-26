@@ -56,16 +56,16 @@ public final class State {
 		public boolean alertTreasure = true;
 
 		// Chat filter: hide other people's coinflips under these amounts (credits ☀ / lightcoins ¢).
-		public boolean filterCoinflips = true;
+		public boolean filterCoinflips = false;
 		public long coinflipMinCredits = 2_000_000;
 		public long coinflipMinCoins = 100;
 		/** Rare find / crate lines for these items are hidden (yours too): too common to care. */
-		public boolean filterDrops = true;
+		public boolean filterDrops = false;
 		public List<String> hiddenDrops = new ArrayList<>(List.of("Fortunate Rune", "Efficient Rune", "Greedy Rune", "Scholar Rune"));
 		// Pets: hide the floating pet, show it as a potion-style icon instead.
-		public boolean hidePets = true;
+		public boolean hidePets = false;
 		/** Hide "Relic Pet dug up X!" when X is in hiddenDrops or relicHidden. */
-		public boolean filterPetProcs = true;
+		public boolean filterPetProcs = false;
 		public List<String> relicHidden = new ArrayList<>(List.of("Golden Axolotl Stone", "Golden Spider Stone", "Golden Rabbit Stone",
 				"Tier 2 Crystal", "Tier 3 Crystal", "Sunken Key"));
 		public boolean petBadge = true;
