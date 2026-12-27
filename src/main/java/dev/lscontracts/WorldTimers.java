@@ -91,6 +91,7 @@ public final class WorldTimers {
 		if (z < 3100) return "Heaven";
 		if (z < 4500) return "Volcano";
 		if (z < 5900) return "Frozen";
+		if (z < 7000) return "Christmas";
 		return Bosses.newArea();
 	}
 

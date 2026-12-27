@@ -32,7 +32,21 @@ public final class ShopTracker {
 	private static final int MENU_W = 176;
 	private static final Pattern COUNT_PREFIX = Pattern.compile("^([0-9][0-9,]*)x\\s+(.+)$");
 	private static final Pattern CREDITS_LINE = Pattern.compile("^([0-9][0-9,.]*\\s*[kmb]?)☀$");
-	private static final Pattern TRAILING_MARK = Pattern.compile("\\s*(?:[✓✗✔✘×]|\\[(?:check|red_x|green_check)[^\\]]*\\])\\s*$");
+	/** Strips any trailing check/cross icons (Unicode marks or custom font sprite tags like [red_x@...]). */
+	private static final Pattern TRAILING_MARK = Pattern.compile("(?:\\s*(?:\\[(?:check|red_x|green_check|cross|tick)[^\\]]*\\]|[✓✔☑✅✗✘✕✖❌×]))+\\s*$");
+
+	static String cleanIngredient(String s) {
+		if (s == null) return "";
+		String out = s.replaceAll("§.", "").trim();
+		out = TRAILING_MARK.matcher(out).replaceAll("").trim();
+		// Also strip any stray trailing non-ASCII icon symbol (e.g. private-use glyphs or dingbats)
+		while (!out.isEmpty()) {
+			char last = out.charAt(out.length() - 1);
+			if (Character.isLetterOrDigit(last) || last == ')' || last == ']' || last == '\'' || last == '!' || last == '+') break;
+			out = out.substring(0, out.length() - 1).trim();
+		}
+		return out;
+	}
 
 	public static final class Cost {
 		public int count;
@@ -57,8 +71,23 @@ public final class ShopTracker {
 
 	public record Resolved(String key, String name, long credits, List<Line> lines, double overallRatio) {}
 
-	/** Pre-seeds known Christmas shop chains so sub-items resolve even before revisiting every NPC. */
+	/** Pre-seeds known Christmas shop chains and cleans any stale trailing marks in saved recipes. */
 	public static void init() {
+		// Clean any previously saved recipes that had trailing check/cross marks
+		boolean cleaned = false;
+		for (Recipe r : State.saved.shopRecipes.values()) {
+			if (r == null || r.items == null) continue;
+			for (Cost c : r.items) {
+				if (c == null || c.name == null) continue;
+				String clean = cleanIngredient(c.name);
+				if (!clean.equals(c.name)) {
+					c.name = clean;
+					cleaned = true;
+				}
+			}
+		}
+		if (cleaned) State.save();
+
 		seed("Holly Stone", "Bramble's Stables", 50_000, List.of(
 				new Cost(8, "Super Compressed Gingerbread"), new Cost(4, "Super Compressed Jingle Bell")));
 		seed("North Star", "Bramble's Stables", 10_000_000, List.of(
@@ -234,8 +263,7 @@ public final class ShopTracker {
 			String n = Text.norm(clean);
 			if (n.isEmpty() || n.startsWith("missing ingredients") || n.startsWith("click to")) break;
 			if (!clean.startsWith("•") && !clean.startsWith("-") && !clean.startsWith("·")) break;
-			String body = clean.substring(1).trim();
-			body = TRAILING_MARK.matcher(body).replaceAll("").trim();
+			String body = TRAILING_MARK.matcher(clean.substring(1).trim()).replaceAll("").trim();
 			if (body.isEmpty()) continue;
 
 			String normBody = Text.norm(body);
@@ -245,14 +273,24 @@ public final class ShopTracker {
 				if (val > 0) r.credits += val;
 				continue;
 			}
+			// Fallback: "10M☀ ✗" where ✗ wasn't in TRAILING_MARK
+			int sun = normBody.indexOf('☀');
+			if (sun > 0) {
+				long val = Text.num(normBody.substring(0, sun).trim());
+				if (val > 0) {
+					r.credits += val;
+					continue;
+				}
+			}
 
+			body = cleanIngredient(body);
 			int count = 1;
 			String ingName = body;
 			Matcher pm = COUNT_PREFIX.matcher(body);
 			if (pm.matches()) {
 				long parsed = Text.num(pm.group(1));
 				if (parsed > 0) count = (int) parsed;
-				ingName = pm.group(2).trim();
+				ingName = cleanIngredient(pm.group(2));
 			}
 			if (!ingName.isEmpty()) r.items.add(new Cost(count, ingName));
 		}

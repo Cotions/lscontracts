@@ -51,6 +51,7 @@ public final class Bosses {
 		add("Archangel Lucifer", "Heaven", 300);
 		add("Fire Dragon", "Volcano", 600);
 		add("Glacial Golem", "Frozen", 600);
+		add("Krampus", "Christmas", 600);
 		BOSSES.get(key("Glacial Golem")).silentSpawn = true;
 		pair("Archangel Michael", "Archangel Lucifer");
 	}
@@ -188,11 +189,39 @@ public final class Bosses {
 
 	/** Smooths the learned respawn time; ignores odd gaps (restarts, missed spawns, being away). */
 	private static void learn(Boss b, long sec) {
-		Integer def = DEFAULTS.get(key(b.name));
+		String k = key(b.name);
+		boolean builtin = DEFAULTS.containsKey(k);
+		// For a newly discovered future boss, accept its first observed kill-to-spawn gap (1m..60m)
+		// instead of rejecting it for being outside ±15% of the guessed 5m default.
+		if (!builtin && !State.saved.bossRespawnSec.containsKey(k)) {
+			if (sec < 60 || sec > 3600) return;
+			b.respawnSec = Math.max(60, (int) Math.round(sec / 30.0) * 30);
+			State.saved.bossRespawnSec.put(k, b.respawnSec);
+			State.save();
+			return;
+		}
+		Integer def = DEFAULTS.get(k);
 		int ref = def != null ? def : b.respawnSec;
 		if (sec < ref * 0.85 || sec > ref * 1.15) return;
 		b.respawnSec = (int) Math.round(b.respawnSec * 0.7 + sec * 0.3);
-		State.saved.bossRespawnSec.put(key(b.name), b.respawnSec);
+		State.saved.bossRespawnSec.put(k, b.respawnSec);
+		State.save();
+	}
+
+	/** Current respawn time (seconds) for bosses in this area. */
+	public static int areaRespawnSec(String area) {
+		for (Boss b : BOSSES.values()) if (b.area.equalsIgnoreCase(area)) return b.respawnSec;
+		return 300;
+	}
+
+	/** Manually sets the respawn time (seconds) for all bosses in this area. */
+	public static void setAreaRespawnSec(String area, int sec) {
+		for (Boss b : BOSSES.values()) {
+			if (!b.area.equalsIgnoreCase(area)) continue;
+			b.respawnSec = sec;
+			State.saved.bossRespawnSec.put(key(b.name), sec);
+		}
+		State.save();
 	}
 
 	private static String prettyFrom(String original, String normName) {
@@ -240,6 +269,11 @@ public final class Bosses {
 
 	/** Exact countdown read from the floating timer at the spawn. */
 	public static void fromWorldTimer(Boss b, long leftSec, long now) {
+		if (!DEFAULTS.containsKey(key(b.name)) && leftSec > b.respawnSec && leftSec <= 3600) {
+			b.respawnSec = (int) ((leftSec + 59) / 60) * 60;
+			State.saved.bossRespawnSec.put(key(b.name), b.respawnSec);
+			State.save();
+		}
 		b.alive = false;
 		b.since = now - (b.respawnSec - leftSec) * 1000;
 		if (b.partner != null) {

@@ -410,8 +410,8 @@ public final class Hud {
 		List<Row> rows = new ArrayList<>();
 		for (Materials.Row r : top) {
 			String val = "+" + Materials.formatUnits(r.sessionUnits());
-			String pct = r.perHour() >= 1 ? Materials.formatRate(r.perHour()) : "";
-			rows.add(new Row(ItemStack.EMPTY, r.name(), val, pct, TEXT, -1, 0));
+			if (r.perHour() >= 1) val += "  (" + Materials.formatRate(r.perHour()) + ")";
+			rows.add(new Row(ItemStack.EMPTY, r.name(), val, "", TEXT, -1, 0));
 		}
 		out.add(new Card("materials", "Materials", "Session", 0xFFA78BFA, new ItemStack(Items.CHEST), rows));
 	}
