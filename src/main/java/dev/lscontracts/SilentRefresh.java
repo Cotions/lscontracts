@@ -52,6 +52,11 @@ public final class SilentRefresh {
 		return tick - lastCombatTick <= 20 * 12;
 	}
 
+	/** Marks the player as in combat (called on attacking an entity, taking damage, or combat refusal). */
+	public static void markCombat() {
+		lastCombatTick = tick;
+	}
+
 	/** Action bar "combat! 10 seconds remaining." keeps us from opening anything mid-fight. */
 	public static void onActionBar(String norm) {
 		if (norm.startsWith("combat!")) {
@@ -61,6 +66,7 @@ public final class SilentRefresh {
 
 	public static void tick(Minecraft mc) {
 		tick++;
+		if (mc.player != null && mc.player.hurtTime > 0) lastCombatTick = tick;
 		if (awaitingContracts != null && tick > awaitUntil) { // server never answered, or no content came
 			closeSilent(mc);
 			awaitingContracts = null;

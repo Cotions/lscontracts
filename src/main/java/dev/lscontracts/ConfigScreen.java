@@ -244,6 +244,8 @@ public class ConfigScreen extends LsScreen {
 				() -> s.filterDrops, v -> s.filterDrops = v));
 		o.add(new Toggle(FILTER, "Hide common Relic finds", "Hide \"Relic Pet dug up X!\" for: " + String.join(", ", s.relicHidden) + ".",
 				() -> s.filterPetProcs, v -> s.filterPetProcs = v));
+		o.add(new Toggle(FILTER, "Hide server promos", "Hide recurring server announcements (Report a Bug, Looking for Staff, Join Discord, Simple Voice Chat). Keeps chat minigames, bosses, and GG broadcasts.",
+				() -> s.filterAnnouncements, v -> s.filterAnnouncements = v));
 
 		o.add(new Toggle(PETS, "Hide pets", "Don't draw floating pets (yours and everyone else's).", () -> s.hidePets, v -> s.hidePets = v));
 		o.add(new Toggle(PETS, "Pet icon", "Your pet as an icon in the top right, next to your effects.", () -> s.petBadge, v -> s.petBadge = v));

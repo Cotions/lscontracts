@@ -26,6 +26,7 @@ public final class ChatWatcher {
 		// Some setups prefix a timestamp like "[23:41:29] ".
 		n = n.replaceFirst("^\\[\\d{1,2}:\\d{2}(:\\d{2})?\\] ", "");
 
+		if (n.contains("you can't use commands in combat")) SilentRefresh.markCombat();
 		if (ClanChat.onChat(n)) return;
 		Relics.onChat(n);
 		Christmas.onChat(n);

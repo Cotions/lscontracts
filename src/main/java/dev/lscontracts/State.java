@@ -66,6 +66,8 @@ public final class State {
 		public boolean hidePets = false;
 		/** Hide "Relic Pet dug up X!" when X is in hiddenDrops or relicHidden. */
 		public boolean filterPetProcs = false;
+		/** Hide server promo announcements (Report a Bug, Looking for Staff, Join Discord, Simple Voice Chat). */
+		public boolean filterAnnouncements = false;
 		public List<String> relicHidden = new ArrayList<>(List.of("Golden Axolotl Stone", "Golden Spider Stone", "Golden Rabbit Stone",
 				"Tier 2 Crystal", "Tier 3 Crystal", "Sunken Key"));
 		public boolean petBadge = true;

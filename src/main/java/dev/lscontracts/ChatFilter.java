@@ -34,6 +34,7 @@ public final class ChatFilter {
 		if (!Callouts.allow(n)) return false;
 		if (!VaultSwitch.allow(n)) return false;
 		if (State.saved.filterDrops && onlyHiddenDrops(n)) return false;
+		if (State.saved.filterAnnouncements && isServerPromo(n)) return false;
 		if (State.saved.filterPetProcs) {
 			Matcher p = PET_PROC.matcher(n);
 			if (p.find() && (hidden(p.group(1)) || inList(State.saved.relicHidden, p.group(1)))) return false;
@@ -48,6 +49,17 @@ public final class ChatFilter {
 		if (amount < 0) return true;
 		long min = m.group(4).equals("☀") ? State.saved.coinflipMinCredits : State.saved.coinflipMinCoins;
 		return amount >= min;
+	}
+
+	private static boolean isServerPromo(String n) {
+		if (n.contains("»")) return false; // player chat
+		if (n.contains("to win ") || n.contains("store purchase") || n.contains("say 'gg'")) return false;
+		if (n.contains("report a bug!") && n.contains("reporting any bug")) return true;
+		if (n.contains("looking for staff!") && n.contains("staff applications")) return true;
+		if (n.contains("join our discord server!") && n.contains("discord.gg/lightskies")) return true;
+		if (n.contains("simple voice chat") && n.contains("download link")) return true;
+		return n.contains("click this message or join @ discord.gg/lightskies")
+				|| n.contains("click this message for the download link!");
 	}
 
 	private static boolean onlyHiddenDrops(String n) {

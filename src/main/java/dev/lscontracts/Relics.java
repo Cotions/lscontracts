@@ -76,7 +76,10 @@ public final class Relics {
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> clicked(level, Vec3.atCenterOf(hit.getBlockPos())));
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, side) -> clicked(level, Vec3.atCenterOf(pos)));
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> clicked(level, entity.position()));
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> clicked(level, entity.position()));
+		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (level.isClientSide()) SilentRefresh.markCombat();
+			return clicked(level, entity.position());
+		});
 	}
 
 	private static InteractionResult clicked(Level level, Vec3 pos) {
