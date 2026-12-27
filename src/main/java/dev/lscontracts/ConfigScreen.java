@@ -143,6 +143,14 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Toggle(MENU, "Buttons on PVs", "On an open PV: a button for each of your PVs, and Deposit, which moves every stack you carry that this PV already has some of (not tools or armor).",
 				() -> s.pvButtons, v -> s.pvButtons = v));
 		o.add(new Toggle(MENU, "Deposit from hotbar", "Deposit also takes stacks from your hotbar.", () -> s.pvDepositHotbar, v -> s.pvDepositHotbar = v));
+		o.add(new Toggle(MENU, "Trash button", "On an open /trash menu: middle-click items to mark them as junk, then click Trash to move them all in.",
+				() -> s.trashButton, v -> s.trashButton = v));
+		o.add(new Toggle(MENU, "Trash from hotbar", "Trash also takes marked items from your hotbar (off by default for safety).",
+				() -> s.trashHotbar, v -> s.trashHotbar = v));
+		o.add(new Action(MENU, "Clear trash list", "Remove all " + s.trashItems.size() + " items marked as trash.", "Clear", c -> {
+			State.saved.trashItems.clear();
+			State.save();
+		}));
 		o.add(new Action(MENU, "Clan chat", "Open chat in clan chat mode.", "Open", c -> ClanChat.openClanChat(c.minecraft)));
 		o.add(new Action(MENU, "Money tracker", "Credits, XP and blocks per hour, where the money came from, and everything that went off (Forge, Serendipity, pets...).", "Open", c -> c.open(new MoneyScreen(c))));
 		o.add(new Action(MENU, "Deaths", "Your last deaths: when, where and what killed you (" + s.deaths.size() + " saved).", "Open",

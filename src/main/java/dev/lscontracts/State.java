@@ -196,6 +196,11 @@ public final class State {
 		/** PV numbers and the Deposit button on an open vault. */
 		public boolean pvButtons = true;
 		public boolean pvDepositHotbar = true;
+		/** "Trash" button on /trash menus + middle-click to mark junk items. */
+		public boolean trashButton = true;
+		public boolean trashHotbar = false;
+		/** Normalised item names marked as junk for the Trash button. */
+		public java.util.Set<String> trashItems = new java.util.HashSet<>();
 
 		// Shop goal tracker & compressed materials HUD
 		public boolean showShopTracker = true;
@@ -344,6 +349,7 @@ public final class State {
 		if (saved.keyallNoPerm == null) saved.keyallNoPerm = new java.util.HashSet<>();
 		if (saved.shopRecipes == null) saved.shopRecipes = new java.util.LinkedHashMap<>();
 		if (saved.trackedShopItems == null) saved.trackedShopItems = new ArrayList<>();
+		if (saved.trashItems == null) saved.trashItems = new java.util.HashSet<>();
 		if (saved.calloutMutedAreas == null) saved.calloutMutedAreas = new ArrayList<>();
 		if (saved.warps == null) saved.warps = new ArrayList<>();
 		fillWarps(saved.warps);

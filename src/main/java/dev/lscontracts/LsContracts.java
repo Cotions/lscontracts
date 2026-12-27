@@ -80,6 +80,7 @@ public class LsContracts implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ClanChat::afterInit);
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ConfigScreen::afterInit);
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(VaultPanel::afterInit);
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(TrashPanel::afterInit);
 		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register(ShopTracker::afterInit);
 
 		ClientTickEvents.END_CLIENT_TICK.register(LsContracts::tick);
@@ -133,6 +134,7 @@ public class LsContracts implements ClientModInitializer {
 		PetReminder.tick(mc); // same
 		VaultSwitch.tick(mc);
 		VaultPanel.tick(mc);
+		TrashPanel.tick(mc);
 		Relics.tick(mc);
 		Christmas.tick(mc);
 
