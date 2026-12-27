@@ -400,7 +400,7 @@ public final class Hud {
 			rows.add(Row.text(ItemStack.EMPTY, Christmas.shortLabel(s.category()) + " " + s.number(),
 					Christmas.distance(mc, s) + "m " + Christmas.arrow(mc, s) + height, i == 0 ? Christmas.color(s.category()) : MUTED));
 		}
-		if (rows.isEmpty()) rows.add(Row.text(ItemStack.EMPTY, "No active Christmas quest (/quests)", "", MUTED));
+		if (rows.isEmpty()) rows.add(Row.text(ItemStack.EMPTY, "No active quest (/quests)", "", MUTED));
 		out.add(new Card("relics", "Christmas", "Quests", 0xFFF87171, new ItemStack(Items.SPRUCE_SAPLING), rows));
 	}
 
@@ -409,8 +409,8 @@ public final class Hud {
 		if (top.isEmpty()) return;
 		List<Row> rows = new ArrayList<>();
 		for (Materials.Row r : top) {
-			String val = "+" + Materials.formatUnits(r.sessionUnits());
-			if (r.perHour() >= 1) val += "  (" + Materials.formatRate(r.perHour()) + ")";
+			String val = "+" + Materials.formatCompact(r.sessionUnits());
+			if (r.perHour() >= 1) val += " (" + Materials.formatRateCompact(r.perHour()) + ")";
 			rows.add(new Row(ItemStack.EMPTY, r.name(), val, "", TEXT, -1, 0));
 		}
 		out.add(new Card("materials", "Materials", "Session", 0xFFA78BFA, new ItemStack(Items.CHEST), rows));

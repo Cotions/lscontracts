@@ -38,6 +38,7 @@ public final class Materials {
 			"omega compressed "
 	};
 	private static final String[] SHORT_TIER = {"", "Comp", "Super", "Mega", "Ultra", "Omega"};
+	private static final String[] TINY_TIER = {"", "C", "S", "M", "U", "O"};
 
 	public record Parsed(String baseKey, String displayBase, int tier) {
 		public long mult() {
@@ -83,6 +84,30 @@ public final class Materials {
 			if (perHour >= TIER_MULT[t]) {
 				double v = perHour / TIER_MULT[t];
 				return String.format(Locale.ROOT, v >= 100 ? "%.0f %s/h" : "%.1f %s/h", v, SHORT_TIER[t]);
+			}
+		}
+		return Text.fmt(Math.round(perHour)) + "/h";
+	}
+
+	/** Compact single-tier format for the HUD card: "+5.4M", "+48S", "+35C". */
+	public static String formatCompact(long baseUnits) {
+		if (baseUnits <= 0) return "0";
+		for (int t = TIER_MULT.length - 1; t >= 1; t--) {
+			if (baseUnits >= TIER_MULT[t]) {
+				double v = (double) baseUnits / TIER_MULT[t];
+				return String.format(Locale.ROOT, v >= 10 ? "%.0f%s" : "%.1f%s", v, TINY_TIER[t]);
+			}
+		}
+		return Text.fmt(baseUnits);
+	}
+
+	/** Compact rate for the HUD card: "10.2U/h", "8.6M/h". */
+	public static String formatRateCompact(double perHour) {
+		if (perHour < 1) return "0/h";
+		for (int t = TIER_MULT.length - 1; t >= 1; t--) {
+			if (perHour >= TIER_MULT[t]) {
+				double v = perHour / TIER_MULT[t];
+				return String.format(Locale.ROOT, v >= 10 ? "%.0f%s/h" : "%.1f%s/h", v, TINY_TIER[t]);
 			}
 		}
 		return Text.fmt(Math.round(perHour)) + "/h";
