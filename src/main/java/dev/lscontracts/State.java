@@ -111,7 +111,7 @@ public final class State {
 		public boolean showBosses = true;
 		public boolean showBlocks = true;
 		public int blockTypesShown = 5;
-		public boolean showMoney = true;
+		public boolean showMoney = false;
 		/** Period the money card shows, in seconds (0 = since you started). */
 		public int moneyPeriodSec = 600;
 		public boolean moneyBlocks = true;
@@ -199,7 +199,7 @@ public final class State {
 
 		// Shop goal tracker & compressed materials HUD
 		public boolean showShopTracker = true;
-		public boolean showMaterials = true;
+		public boolean showMaterials = false;
 		/** Normalised item name -> shop recipe (learned automatically when opening NPC shops). */
 		public Map<String, ShopTracker.Recipe> shopRecipes = new java.util.LinkedHashMap<>();
 		/** Normalised keys of shop items currently pinned to the HUD tracker. */
