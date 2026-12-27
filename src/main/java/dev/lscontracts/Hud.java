@@ -400,7 +400,7 @@ public final class Hud {
 			rows.add(Row.text(ItemStack.EMPTY, Christmas.shortLabel(s.category()) + " " + s.number(),
 					Christmas.distance(mc, s) + "m " + Christmas.arrow(mc, s) + height, i == 0 ? Christmas.color(s.category()) : MUTED));
 		}
-		if (rows.isEmpty()) rows.add(Row.text(ItemStack.EMPTY, "All Christmas categories hidden", "", MUTED));
+		if (rows.isEmpty()) rows.add(Row.text(ItemStack.EMPTY, "No active Christmas quest (/quests)", "", MUTED));
 		out.add(new Card("relics", "Christmas", "Quests", 0xFFF87171, new ItemStack(Items.SPRUCE_SAPLING), rows));
 	}
 

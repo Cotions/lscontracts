@@ -137,8 +137,8 @@ public final class State {
 		public Map<String, Map<String, Integer>> relicCounts = new java.util.HashMap<>();
 		/** Player id -> found Christmas quest spots as "Category:x y z". */
 		public Map<String, java.util.Set<String>> christmasFound = new java.util.HashMap<>();
-		/** Christmas quest categories hidden from markers/HUD. */
-		public java.util.Set<String> christmasHidden = new java.util.HashSet<>();
+		/** Player id -> active Christmas quest categories currently shown (auto-updated from chat & /quests). */
+		public Map<String, java.util.Set<String>> christmasActive = new java.util.HashMap<>();
 		/** Draw a vertical beam through walls where Santa drops a present in Christmas. */
 		public boolean santaBeams = true;
 
@@ -337,7 +337,7 @@ public final class State {
 		if (saved.relicsFound == null) saved.relicsFound = new java.util.HashMap<>();
 		if (saved.relicCounts == null) saved.relicCounts = new java.util.HashMap<>();
 		if (saved.christmasFound == null) saved.christmasFound = new java.util.HashMap<>();
-		if (saved.christmasHidden == null) saved.christmasHidden = new java.util.HashSet<>();
+		if (saved.christmasActive == null) saved.christmasActive = new java.util.HashMap<>();
 		if (saved.claimReadyAt == null) saved.claimReadyAt = new java.util.HashMap<>();
 		if (saved.claimNoPerm == null) saved.claimNoPerm = new java.util.HashSet<>();
 		if (saved.keyallReadyAt == null) saved.keyallReadyAt = new java.util.HashMap<>();

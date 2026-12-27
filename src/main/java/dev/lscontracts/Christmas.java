@@ -112,13 +112,23 @@ public final class Christmas {
 	}
 
 	static boolean visible(String category) {
-		return !State.saved.christmasHidden.contains(category);
+		return activeSet().contains(category);
+	}
+
+	private static Set<String> activeSet() {
+		return State.saved.christmasActive.getOrDefault(Relics.me(), Set.of());
+	}
+
+	static void setActive(String category, boolean active) {
+		String me = Relics.me();
+		if (me.isEmpty()) return;
+		Set<String> set = State.saved.christmasActive.computeIfAbsent(me, k -> new HashSet<>());
+		if (active ? set.add(category) : set.remove(category)) State.save();
+		tick = 0;
 	}
 
 	static void toggleVisible(String category) {
-		if (!State.saved.christmasHidden.add(category)) State.saved.christmasHidden.remove(category);
-		State.save();
-		tick = 0;
+		setActive(category, !visible(category));
 	}
 
 	private static Set<String> ticked() {
@@ -167,13 +177,80 @@ public final class Christmas {
 			return;
 		}
 		if (GIFTS_RESET.matcher(n).find()) {
+			setActive("Gifts", true);
 			markAll("Gifts", false);
 			return;
 		}
 		if (handle(n, REINDEER, "Reindeer")) return;
 		if (handle(n, RUDOLPH, "Rudolph")) return;
 		if (handle(n, GIFTS, "Gifts")) return;
-		handle(n, PAGES, "Pages");
+		if (handle(n, PAGES, "Pages")) return;
+
+		// Stage start / completion lines from [LS Quests]
+		if (n.equals("[ls quests] • new quest: the krampus hunt") || n.contains("stage 1/3: the naughty list")) {
+			setActive("Pages", true);
+			markAll("Pages", false);
+		} else if (n.startsWith("[ls quests] • stage 1 of the krampus hunt is ready")
+				|| n.startsWith("[ls quests] • stage complete: the naughty list")
+				|| n.contains("stage 2/3: the bait") || n.contains("stage 3/3: the hunt")
+				|| n.equals("[ls quests] • quest complete: the krampus hunt")) {
+			setActive("Pages", false);
+		} else if (n.startsWith("[ls quests] • stage complete: new reins") || n.contains("stage 2/4: round them up")) {
+			setActive("Reindeer", true);
+			markAll("Reindeer", false);
+		} else if (n.startsWith("[ls quests] • stage 2 of santa's lost reindeer is ready")) {
+			setActive("Reindeer", false);
+		} else if (n.startsWith("[ls quests] • stage complete: round them up") || n.contains("stage 3/4: a very shiny nose")) {
+			setActive("Reindeer", false);
+			setActive("Rudolph", true);
+			markAll("Rudolph", false);
+		} else if (n.startsWith("[ls quests] • stage 3 of santa's lost reindeer is ready")
+				|| n.startsWith("[ls quests] • stage complete: a very shiny nose")
+				|| n.contains("stage 4/4: supper time")
+				|| n.equals("[ls quests] • quest complete: santa's lost reindeer")) {
+			setActive("Reindeer", false);
+			setActive("Rudolph", false);
+		} else if (n.startsWith("[ls quests] • stage complete: toy parts") || n.contains("stage 2/3: special delivery")) {
+			setActive("Gifts", true);
+			markAll("Gifts", false);
+		} else if (n.startsWith("[ls quests] • stage 2 of elf overtime is ready")
+				|| n.startsWith("[ls quests] • stage complete: special delivery")
+				|| n.contains("stage 3/3: trim the tree")
+				|| n.equals("[ls quests] • quest complete: elf overtime")) {
+			setActive("Gifts", false);
+		}
+	}
+
+	/** Reads the /quests menu to sync which Christmas collectible stages are currently active. */
+	public static void learnFromQuestsMenu(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+		for (var slot : menu.slots) {
+			if (slot.container instanceof net.minecraft.world.entity.player.Inventory) continue;
+			var st = slot.getItem();
+			if (st.isEmpty()) continue;
+			StringBuilder sb = new StringBuilder(Text.norm(st.getHoverName().getString()));
+			for (String line : MenuReader.lore(st)) sb.append('\n').append(Text.norm(line));
+			String all = sb.toString();
+			boolean completed = all.contains("quest complete") || all.contains("completed");
+
+			if (all.contains("krampus hunt")) {
+				boolean pagesActive = !completed && (all.contains("the naughty list") || all.contains("pages found"))
+						&& !all.contains("5/5") && !all.contains("the bait") && !all.contains("the hunt");
+				setActive("Pages", pagesActive);
+			}
+			if (all.contains("lost reindeer")) {
+				boolean deerActive = !completed && (all.contains("round them up") || all.contains("reindeer found"))
+						&& !all.contains("8/8") && !all.contains("very shiny nose") && !all.contains("supper time");
+				boolean rudolphActive = !completed && (all.contains("very shiny nose") || all.contains("rudolph found"))
+						&& !all.contains("1/1") && !all.contains("supper time");
+				setActive("Reindeer", deerActive);
+				setActive("Rudolph", rudolphActive);
+			}
+			if (all.contains("elf overtime")) {
+				boolean giftsActive = !completed && (all.contains("special delivery") || all.contains("presents delivered"))
+						&& !all.contains("6/6") && !all.contains("trim the tree");
+				setActive("Gifts", giftsActive);
+			}
+		}
 	}
 
 	private static void removeOpenedDrop(boolean byMe) {
@@ -210,7 +287,9 @@ public final class Christmas {
 		boolean complete = m.group(3) != null;
 		if (complete) {
 			markAll(category, true);
+			setActive(category, false);
 		} else {
+			setActive(category, true);
 			tickOff(category);
 		}
 		return true;

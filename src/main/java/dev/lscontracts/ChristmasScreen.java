@@ -43,7 +43,7 @@ public class ChristmasScreen extends LsScreen {
 			x += tabW + 2;
 		}
 		boolean shown = Christmas.visible(category);
-		addRenderableWidget(Button.builder(Component.literal(shown ? "Markers: ON" : "Markers: OFF"), b -> {
+		addRenderableWidget(Button.builder(Component.literal(shown ? "Active: ON" : "Active: OFF"), b -> {
 			Christmas.toggleVisible(category);
 			rebuildWidgets();
 		}).bounds(this.width / 2 - 114, 44, 110, 18).build());
