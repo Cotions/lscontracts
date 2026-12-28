@@ -30,6 +30,9 @@ public final class Trackers {
 	/** Called from the mixin when the client predicts it broke a block. */
 	public static void onLocalBreak(BlockPos pos, BlockState before) {
 		if (before.isAir() || !LsContracts.onLightSkies()) return;
+		// Ignore 0-hardness non-solid plants/decorations (ferns, grass, flowers...) around mines so swiping them never counts.
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level != null && !before.blocksMotion() && before.getDestroySpeed(mc.level, pos) == 0f) return;
 		BlockPos imm = pos.immutable();
 		lastLocalBreakTick = tick;
 		pending.addLast(new Pending(imm, before, tick, State.toolGoal > 0));

@@ -32,6 +32,7 @@ public final class TrashPanel {
 	private static final long CMD_WINDOW_MS = 5_000;
 
 	private static long lastTrashCmdAt;
+	private static AbstractContainerScreen<?> attachedScreen;
 	private static String status = "";
 	private static long statusAt;
 	private static boolean markMode;
@@ -45,7 +46,7 @@ public final class TrashPanel {
 		statusAt = System.currentTimeMillis();
 	}
 
-	/** Remembers when you typed /trash (or alias), so the opened chest is recognised even if its title differs. */
+	/** Remembers when you typed /trash (or alias), and clears it on any other command like /pv. */
 	public static void onCommand(String command) {
 		if (!LsContracts.onLightSkies() || command == null) return;
 		String c = command.trim().toLowerCase(Locale.ROOT);
@@ -54,6 +55,8 @@ public final class TrashPanel {
 				|| base.equals("garbage") || base.equals("rubbish") || base.equals("incinerator")
 				|| base.equals("trashcan") || base.equals("dump")) {
 			lastTrashCmdAt = System.currentTimeMillis();
+		} else {
+			lastTrashCmdAt = 0;
 		}
 	}
 
@@ -64,7 +67,18 @@ public final class TrashPanel {
 				|| normTitle.contains("drop items") || normTitle.equals("bin");
 	}
 
+	private static boolean isKnownOtherMenu(String normTitle) {
+		return Vaults.isVaultTitle(normTitle)
+				|| PetSwap.isPetsMenuTitle(normTitle)
+				|| AutoBooster.isBoostersMenuTitle(normTitle)
+				|| normTitle.contains("contract")
+				|| normTitle.contains("pursuit")
+				|| normTitle.contains("warp")
+				|| normTitle.contains("quest");
+	}
+
 	public static boolean isTrashScreen(String normTitle) {
+		if (isKnownOtherMenu(normTitle)) return false;
 		return isTrashTitle(normTitle) || System.currentTimeMillis() - lastTrashCmdAt < CMD_WINDOW_MS;
 	}
 
@@ -81,10 +95,13 @@ public final class TrashPanel {
 		if (!State.saved.trashButton || !LsContracts.onLightSkies()) return;
 		if (!(screen instanceof AbstractContainerScreen<?> cs)) return;
 		String title = Text.norm(cs.getTitle().getString());
-		if (!isTrashScreen(title)) return;
+		if (cs != attachedScreen && !isTrashScreen(title)) return;
 		long containerSlots = cs.getMenu().slots.stream().filter(s -> !(s.container instanceof Inventory)).count();
 		if (containerSlots < 9 || containerSlots % 9 != 0) return;
 
+		// Consume the recent /trash command flag so the next chest opened (e.g. /pv 2) never inherits it.
+		lastTrashCmdAt = 0;
+		attachedScreen = cs;
 		markMode = false;
 		int rows = (int) (containerSlots / 9);
 		int menuX = (width - MENU_W) / 2;
