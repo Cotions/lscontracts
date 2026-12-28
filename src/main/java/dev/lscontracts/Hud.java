@@ -183,7 +183,7 @@ public final class Hud {
 			g.text(font, r.label, x + ICON + 4, ry + 2, r.color, true);
 			int right = PAD + w;
 			if (pctCol > 0 && !r.pct.isEmpty()) g.text(font, r.pct, right - font.width(r.pct), ry + 2, MUTED, true);
-			int valueRight = pctCol > 0 && r.bar >= 0 ? right - pctCol - 6 : right;
+			int valueRight = pctCol > 0 && (r.bar >= 0 || !r.pct.isEmpty()) ? right - pctCol - 6 : right;
 			g.text(font, r.value, valueRight - font.width(r.value), ry + 2, r.color, true);
 			if (r.bar >= 0) {
 				int bx = x + ICON + 4, bw = PAD + w - bx, by = ry + ROW - 2;
