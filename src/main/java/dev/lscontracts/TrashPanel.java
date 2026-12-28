@@ -3,6 +3,7 @@ package dev.lscontracts;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
@@ -17,8 +18,9 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Auto-trash panel on an open /trash menu ("Trash", "Trash Log #1", "Disposal"...):
- * - Middle-click any item to mark/unmark it as junk (red outline on marked slots).
+ * Auto-trash panel on an open /trash menu:
+ * - Recognises the menu by title OR because you just ran /trash (works regardless of server menu title).
+ * - Middle-click any item (or toggle "Mark" and left-click) to mark/unmark it as junk (red outline).
  * - Click "Trash" to shift-click every marked item from your inventory into the trash chest.
  */
 public final class TrashPanel {
@@ -27,9 +29,12 @@ public final class TrashPanel {
 	private static final int MENU_W = 176;
 	private static final int CLICK_TICKS = 2;
 	private static final long STATUS_MS = 4_000;
+	private static final long CMD_WINDOW_MS = 5_000;
 
+	private static long lastTrashCmdAt;
 	private static String status = "";
 	private static long statusAt;
+	private static boolean markMode;
 
 	private static AbstractContainerScreen<?> trashing;
 	private static final Deque<Slot> todo = new ArrayDeque<>();
@@ -40,8 +45,27 @@ public final class TrashPanel {
 		statusAt = System.currentTimeMillis();
 	}
 
+	/** Remembers when you typed /trash (or alias), so the opened chest is recognised even if its title differs. */
+	public static void onCommand(String command) {
+		if (!LsContracts.onLightSkies() || command == null) return;
+		String c = command.trim().toLowerCase(Locale.ROOT);
+		String base = c.contains(" ") ? c.substring(0, c.indexOf(' ')) : c;
+		if (base.equals("trash") || base.equals("disposal") || base.equals("bin")
+				|| base.equals("garbage") || base.equals("rubbish") || base.equals("incinerator")
+				|| base.equals("trashcan") || base.equals("dump")) {
+			lastTrashCmdAt = System.currentTimeMillis();
+		}
+	}
+
 	public static boolean isTrashTitle(String normTitle) {
-		return normTitle.contains("trash") || normTitle.contains("disposal");
+		return normTitle.contains("trash") || normTitle.contains("disposal")
+				|| normTitle.contains("garbage") || normTitle.contains("incinerat")
+				|| normTitle.contains("rubbish") || normTitle.contains("delete")
+				|| normTitle.contains("drop items") || normTitle.equals("bin");
+	}
+
+	public static boolean isTrashScreen(String normTitle) {
+		return isTrashTitle(normTitle) || System.currentTimeMillis() - lastTrashCmdAt < CMD_WINDOW_MS;
 	}
 
 	private static String itemKey(ItemStack st) {
@@ -57,22 +81,35 @@ public final class TrashPanel {
 		if (!State.saved.trashButton || !LsContracts.onLightSkies()) return;
 		if (!(screen instanceof AbstractContainerScreen<?> cs)) return;
 		String title = Text.norm(cs.getTitle().getString());
-		if (!isTrashTitle(title)) return;
+		if (!isTrashScreen(title)) return;
 		long containerSlots = cs.getMenu().slots.stream().filter(s -> !(s.container instanceof Inventory)).count();
 		if (containerSlots < 9 || containerSlots % 9 != 0) return;
 
+		markMode = false;
 		int rows = (int) (containerSlots / 9);
 		int menuX = (width - MENU_W) / 2;
 		int menuY = (height - (114 + rows * 18)) / 2;
+		LsContracts.LOG.info("[lscontracts] trash panel attached: title='{}', rows={}", title, rows);
 
-		// Same spot as VaultPanel's Deposit button: in the gap between the chest and your inventory.
+		int btnY = menuY + rows * 18 + 18;
+		Button markBtn = Button.builder(Component.literal("Mark"), b -> {
+			markMode = !markMode;
+			b.setMessage(Component.literal(markMode ? "Mark*" : "Mark"));
+			status(markMode ? "Mark mode ON: left-click items to mark/unmark" : "Mark mode OFF");
+		}).bounds(menuX + MENU_W - 92, btnY, 38, 12)
+				.tooltip(Tooltip.create(Component.literal("Toggle mark mode so left-clicking items marks/unmarks them as trash (or just middle-click anytime).")))
+				.build();
+		Screens.getWidgets(screen).add(markBtn);
+
 		Screens.getWidgets(screen).add(Button.builder(Component.literal("Trash"), b -> trash(cs))
-				.bounds(menuX + MENU_W - 58, menuY + rows * 18 + 18, 50, 12)
-				.tooltip(Tooltip.create(Component.literal("Moves every marked junk item from your inventory into trash. Middle-click items to mark/unmark.")))
+				.bounds(menuX + MENU_W - 52, btnY, 44, 12)
+				.tooltip(Tooltip.create(Component.literal("Moves every marked junk item from your inventory into trash.")))
 				.build());
 
 		ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-			if (event.button() != InputConstants.MOUSE_BUTTON_MIDDLE) return true;
+			boolean isMiddle = event.button() == InputConstants.MOUSE_BUTTON_MIDDLE;
+			boolean isMarkLeft = markMode && event.button() == InputConstants.MOUSE_BUTTON_LEFT;
+			if (!isMiddle && !isMarkLeft) return true;
 			Slot hit = slotAt(cs, menuX, menuY, event.x(), event.y());
 			if (hit == null || hit.getItem().isEmpty()) return true;
 			ItemStack st = hit.getItem();
@@ -104,9 +141,11 @@ public final class TrashPanel {
 			int topY = Math.max(2, menuY - 11);
 			if (System.currentTimeMillis() - statusAt < STATUS_MS && !status.isEmpty()) {
 				g.centeredText(mc.font, status, width / 2, topY, 0xFFFFD866);
+			} else if (markMode) {
+				g.centeredText(mc.font, "MARK MODE: left-click items to mark/unmark (" + State.saved.trashItems.size() + " marked)", width / 2, topY, 0xFFF87171);
 			} else {
 				int n = State.saved.trashItems.size();
-				g.centeredText(mc.font, "Middle-click items to mark as trash (" + n + " marked)", width / 2, topY, 0xFF9CA3AF);
+				g.centeredText(mc.font, "Middle-click or press Mark to select trash (" + n + " marked)", width / 2, topY, 0xFF9CA3AF);
 			}
 		});
 	}
@@ -127,7 +166,7 @@ public final class TrashPanel {
 			return;
 		}
 		if (State.saved.trashItems.isEmpty()) {
-			status("Middle-click items first to mark them as trash");
+			status("Mark items first (middle-click or click Mark)");
 			return;
 		}
 		todo.clear();

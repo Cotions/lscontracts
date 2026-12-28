@@ -58,6 +58,7 @@ public class LsContracts implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.CHAT.register(ChatTags::onSend);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(ClanChat::allowChat);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(Vaults::onCommand);
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(TrashPanel::onCommand);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(ClanGuard::allow);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(ClanChat::allowCommand);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(CommandGate::allow);

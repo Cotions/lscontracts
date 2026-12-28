@@ -150,7 +150,7 @@ public final class ShopTracker {
 	public static void afterInit(Minecraft mc, Screen screen, int width, int height) {
 		if (!LsContracts.onLightSkies() || !(screen instanceof AbstractContainerScreen<?> cs)) return;
 		String title = Text.norm(cs.getTitle().getString());
-		if (Vaults.isVaultTitle(title) || title.contains("contract") || title.contains("pursuit")) return;
+		if (Vaults.isVaultTitle(title) || TrashPanel.isTrashScreen(title) || title.contains("contract") || title.contains("pursuit")) return;
 
 		long containerSlots = cs.getMenu().slots.stream().filter(s -> !(s.container instanceof Inventory)).count();
 		if (containerSlots < 9 || containerSlots % 9 != 0) return;
