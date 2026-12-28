@@ -32,7 +32,7 @@ public final class Trackers {
 		if (before.isAir() || !LsContracts.onLightSkies()) return;
 		// Ignore 0-hardness non-solid plants/decorations (ferns, grass, flowers...) around mines so swiping them never counts.
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.level != null && !before.blocksMotion() && before.getDestroySpeed(mc.level, pos) == 0f) return;
+		if (mc.level != null && before.getDestroySpeed(mc.level, pos) == 0f && before.getCollisionShape(mc.level, pos).isEmpty()) return;
 		BlockPos imm = pos.immutable();
 		lastLocalBreakTick = tick;
 		pending.addLast(new Pending(imm, before, tick, State.toolGoal > 0));
