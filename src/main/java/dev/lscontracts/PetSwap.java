@@ -43,6 +43,7 @@ public final class PetSwap {
 	private static Mode mode;
 	private static Stage stage;
 	private static String target;
+	private static boolean autoMode;
 	private static long stageAt;
 	private static boolean reclicked;
 	private static int clickedSlot = -1;
@@ -63,6 +64,7 @@ public final class PetSwap {
 
 	/** Starts a manual swap to {@code petKey} (lowercase, no tier). */
 	public static void swapTo(String petKey) {
+		AutoPet.onManualSwap();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.getConnection() == null) return;
 		String key = petKey(petKey);
@@ -75,6 +77,27 @@ public final class PetSwap {
 			overlay(mc, "Can't swap pets in combat");
 			return;
 		}
+		autoMode = false;
+		begin(mc, Mode.SWAP, key);
+	}
+
+	/** Starts an automatic swap initiated by AutoPet. */
+	static void autoSwapTo(String petKey) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || mc.getConnection() == null) {
+			AutoPet.onSwapFinished(false, "not connected");
+			return;
+		}
+		String key = petKey(petKey);
+		if (key.isEmpty()) {
+			AutoPet.onSwapFinished(false, "empty pet");
+			return;
+		}
+		if (State.saved.petEquipped && key.equals(State.saved.petName)) {
+			AutoPet.onSwapFinished(true, null);
+			return;
+		}
+		autoMode = true;
 		begin(mc, Mode.SWAP, key);
 	}
 
@@ -86,6 +109,7 @@ public final class PetSwap {
 			overlay(mc, "Can't open /pets in combat");
 			return;
 		}
+		autoMode = false;
 		begin(mc, Mode.SCAN, null);
 	}
 
@@ -193,8 +217,10 @@ public final class PetSwap {
 		Minecraft mc = Minecraft.getInstance();
 		if (n.contains("you can't use commands in combat")) {
 			if (mode != null && stage == Stage.WAIT_MENU && hidden == null) {
-				overlay(mc, "Can't swap pets in combat");
+				boolean wasAuto = autoMode;
+				if (!wasAuto) overlay(mc, "Can't swap pets in combat");
 				stop(mc, false);
+				if (wasAuto) AutoPet.onSwapFinished(false, "in combat");
 			}
 			return;
 		}
@@ -203,8 +229,10 @@ public final class PetSwap {
 			String key = petKey(m.group(1));
 			if (isValidPetKey(key)) remember(List.of(key));
 			if (mode == Mode.SWAP && target != null && key.equals(target)) {
-				overlay(mc, "Swapped to " + nice(target));
+				boolean wasAuto = autoMode;
+				if (!wasAuto) overlay(mc, "Swapped to " + nice(target));
 				stop(mc, true);
+				if (wasAuto) AutoPet.onSwapFinished(true, null);
 			}
 			return;
 		}
@@ -255,8 +283,10 @@ public final class PetSwap {
 				State.saved.petName = target;
 				State.saved.petEquipped = true;
 				State.save();
-				overlay(mc, "Already wearing " + nice(target));
+				boolean wasAuto = autoMode;
+				if (!wasAuto) overlay(mc, "Already wearing " + nice(target));
 				stop(mc, true);
+				if (wasAuto) AutoPet.onSwapFinished(true, null);
 				return;
 			}
 			clickedSlot = found.index;
@@ -334,8 +364,10 @@ public final class PetSwap {
 	}
 
 	private static void fail(Minecraft mc, String why) {
-		overlay(mc, "Pet swap failed: " + why);
+		boolean wasAuto = autoMode;
+		if (!wasAuto) overlay(mc, "Pet swap failed: " + why);
 		stop(mc, true);
+		if (wasAuto) AutoPet.onSwapFinished(false, why);
 	}
 
 	private static void stop(Minecraft mc, boolean sweep) {
@@ -343,6 +375,7 @@ public final class PetSwap {
 		mode = null;
 		stage = null;
 		target = null;
+		autoMode = false;
 	}
 
 	private static void closeHidden(Minecraft mc, boolean sweep) {
@@ -418,7 +451,7 @@ public final class PetSwap {
 		return key;
 	}
 
-	private static boolean isValidPetKey(String key) {
+	static boolean isValidPetKey(String key) {
 		if (key == null || key.isEmpty()) return false;
 		if (key.equals("pet trails") || key.equals("rename pet") || key.startsWith("pets collected")) return false;
 		if (key.contains("next page") || key.contains("previous page") || key.contains("prev page")) return false;

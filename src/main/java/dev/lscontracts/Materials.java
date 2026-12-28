@@ -157,8 +157,8 @@ public final class Materials {
 		return out;
 	}
 
-	/** Exact item count (by normalised full name, not compressed) across inventory + vaults. */
-	public static int exactCount(Minecraft mc, String normFullName) {
+	/** Exact item count (by normalised full name, not compressed) in the player's inventory only. */
+	public static int exactCountInv(Minecraft mc, String normFullName) {
 		int total = 0;
 		if (mc.player != null) {
 			Inventory inv = mc.player.getInventory();
@@ -169,6 +169,12 @@ public final class Materials {
 				if (Text.norm(st.getHoverName().getString()).equals(normFullName)) total += st.getCount();
 			}
 		}
+		return total;
+	}
+
+	/** Exact item count (by normalised full name, not compressed) across all cached personal vaults. */
+	public static int exactCountVault(String normFullName) {
+		int total = 0;
 		for (List<State.VaultItem> items : State.saved.vaults.values()) {
 			for (State.VaultItem it : items) {
 				if (it != null && it.name != null && Text.norm(it.name).equals(normFullName)) total += it.count;
@@ -177,13 +183,22 @@ public final class Materials {
 		return total;
 	}
 
+	/** Exact item count (by normalised full name, not compressed) across inventory + vaults. */
+	public static int exactCount(Minecraft mc, String normFullName) {
+		return exactCountInv(mc, normFullName) + exactCountVault(normFullName);
+	}
+
 	// ---------- session mined tracker ----------
 
 	private static final long RATE_WINDOW_MS = 10 * 60_000L;
+	/** Ignore inventory deltas for this long after any GUI screen closes (prevents /pv & /shop withdrawals counting). */
+	private static final long SCREEN_GRACE_MS = 2_000L;
 
 	private record Sample(long at, long delta) {}
 
 	private static int tick;
+	private static boolean seeded;
+	private static long lastScreenAt;
 	private static final Set<String> compressedSeen = new HashSet<>();
 	private static final Map<String, String> displayNames = new HashMap<>();
 	private static Map<String, Long> prevInv = null;
@@ -195,6 +210,8 @@ public final class Materials {
 
 	public static void onJoin() {
 		prevInv = null;
+		seeded = false;
+		lastScreenAt = System.currentTimeMillis();
 	}
 
 	public static void reset() {
@@ -203,12 +220,46 @@ public final class Materials {
 		rateSamples.clear();
 	}
 
+	/** Seeds known mineable compressed material names from cached vaults and shop recipes. */
+	private static void seedKnownMaterials() {
+		seeded = true;
+		for (List<State.VaultItem> items : State.saved.vaults.values()) {
+			for (State.VaultItem it : items) {
+				if (it == null || it.name == null) continue;
+				Parsed p = parse(it.name);
+				if (p.tier >= 1 && !p.baseKey.isEmpty()) {
+					compressedSeen.add(p.baseKey);
+					displayNames.putIfAbsent(p.baseKey, p.displayBase);
+				}
+			}
+		}
+		for (ShopTracker.Recipe r : State.saved.shopRecipes.values()) {
+			if (r == null || r.items == null) continue;
+			for (ShopTracker.Cost c : r.items) {
+				if (c == null || c.name == null) continue;
+				Parsed p = parse(c.name);
+				if (p.tier >= 1 && !p.baseKey.isEmpty()) {
+					compressedSeen.add(p.baseKey);
+					displayNames.putIfAbsent(p.baseKey, p.displayBase);
+				}
+			}
+		}
+	}
+
 	public static void tick(Minecraft mc) {
 		if (mc.player == null) {
 			prevInv = null;
 			return;
 		}
-		if (tick++ % 10 != 0) return;
+		if (!seeded) seedKnownMaterials();
+		long now = System.currentTimeMillis();
+		boolean screenOpen = Ui.screen(mc) != null;
+		if (screenOpen) {
+			lastScreenAt = now;
+		}
+		// While a screen is open or just closed, re-baseline every tick so /pv or /shop moves never leak into deltas.
+		boolean inGrace = screenOpen || (now - lastScreenAt < SCREEN_GRACE_MS);
+		if (!inGrace && tick++ % 5 != 0) return;
 
 		Map<String, Long> cur = new HashMap<>();
 		Inventory inv = mc.player.getInventory();
@@ -225,9 +276,8 @@ public final class Materials {
 			cur.merge(p.baseKey, (long) st.getCount() * p.mult(), Long::sum);
 		}
 
-		// Only count gains while in-world (no container/vault/shop open) so withdrawing from /pv doesn't count as mined.
-		if (prevInv != null && Ui.screen(mc) == null) {
-			long now = System.currentTimeMillis();
+		// Count gains only when no screen was open recently AND you're actively mining or at an AFK mining station.
+		if (prevInv != null && !inGrace && Trackers.recentlyEarnedMiningXp(5_000L)) {
 			for (var e : cur.entrySet()) {
 				String k = e.getKey();
 				if (!compressedSeen.contains(k)) continue;

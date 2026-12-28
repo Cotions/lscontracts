@@ -15,6 +15,9 @@ Client-side Fabric mod for the LightSkies server. It only reads what the server 
 - Player vaults: a button for each PV on an open vault and on the PV screen (**V**, or type a number + Enter), "Find my PVs" to count how many your rank has, and **Deposit** to move every stack you carry that the open PV already has some of
 - Optional: tells your clan 60 seconds before a boss spawns (off by default; if several members use it, only one sends; also gives way to other mods that write "Fire Dragon is spawning in 60 seconds")
 - Optional: auto warp to bosses (off by default)
+- Optional: integrated **Auto Pet** (off by default; auto-disables if standalone `lsautopet` is installed, auto-imports `lsautopet.json` settings; `/autopet` opens Pets settings)
+- Optional: **Auto Booster** (off by default; pick mining and mob/combat boosters — supports multiple active booster types for higher ranks — and auto-cancels via `/booster cancel` after being idle)
+- Shop tracker HUD card with 3-state ingredient colors (green in inventory, yellow in PVs, gray if missing) and compressed materials tracker
 
 ## Install
 

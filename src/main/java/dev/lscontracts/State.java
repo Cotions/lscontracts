@@ -211,6 +211,35 @@ public final class State {
 		public Map<String, ShopTracker.Recipe> shopRecipes = new java.util.LinkedHashMap<>();
 		/** Normalised keys of shop items currently pinned to the HUD tracker. */
 		public List<String> trackedShopItems = new ArrayList<>();
+
+		// Auto booster (off by default)
+		public boolean autoBooster = false;
+		/** Legacy single-booster fields (migrated into miningBoosters / mobBoosters). */
+		public String miningBooster = "";
+		public String mobBooster = "";
+		/** Booster keys ("<type> <mult>", max 1 per type) for mining. */
+		public List<String> miningBoosters = new ArrayList<>();
+		/** Booster keys ("<type> <mult>", max 1 per type) for fighting/killing mobs. */
+		public List<String> mobBoosters = new ArrayList<>();
+		/** Cancel active boosters after this many seconds of no mining or mob activity. */
+		public int boosterIdleSec = 5;
+		/** Server command for boosters ("booster" -> /booster and /booster cancel). */
+		public String boosterCommand = "booster";
+		/** Boosters seen in /booster: key -> last seen remaining length (e.g. "2d 22h 3m"). */
+		public Map<String, String> knownBoosters = new java.util.LinkedHashMap<>();
+
+		// Integrated Auto Pet (replaces standalone lsautopet; off by default unless migrated from lsautopet.json)
+		public boolean autoPet = false;
+		public boolean autoPetMigrated = false;
+		/** Pet to swap to 30s before a boss spawns ("" = off). */
+		public String autoPetBoss = "";
+		/** Pet to swap back to after a boss ("" = whichever pet you wore before). */
+		public String autoPetNormal = "";
+		/** Pet to swap to while AFK ("" = off). */
+		public String autoPetAfk = "";
+		public int autoPetAfkMinutes = 2;
+		/** Pet owed when returning from AFK (saved across restarts). */
+		public String autoPetAfkOwed = "";
 	}
 
 	public static final class Death {
@@ -326,6 +355,7 @@ public final class State {
 		if (saved.autoWarpAreas == null) saved.autoWarpAreas = new ArrayList<>();
 		if (saved.petName == null) saved.petName = "";
 		if (saved.knownPets == null) saved.knownPets = new ArrayList<>();
+		saved.knownPets.removeIf(p -> !PetSwap.isValidPetKey(p));
 		if (saved.pinnedPets == null) saved.pinnedPets = new ArrayList<>();
 		if (saved.chatTagsLearned == null) saved.chatTagsLearned = new ArrayList<>();
 		if (saved.chatTagsBad == null) saved.chatTagsBad = new ArrayList<>();
@@ -351,6 +381,26 @@ public final class State {
 		if (saved.keyallNoPerm == null) saved.keyallNoPerm = new java.util.HashSet<>();
 		if (saved.shopRecipes == null) saved.shopRecipes = new java.util.LinkedHashMap<>();
 		if (saved.trackedShopItems == null) saved.trackedShopItems = new ArrayList<>();
+		if (saved.miningBooster == null) saved.miningBooster = "";
+		if (saved.mobBooster == null) saved.mobBooster = "";
+		if (saved.miningBoosters == null) saved.miningBoosters = new ArrayList<>();
+		if (saved.mobBoosters == null) saved.mobBoosters = new ArrayList<>();
+		if (!saved.miningBooster.isEmpty() && saved.miningBoosters.isEmpty()) {
+			saved.miningBoosters.add(saved.miningBooster);
+			saved.miningBooster = "";
+		}
+		if (!saved.mobBooster.isEmpty() && saved.mobBoosters.isEmpty()) {
+			saved.mobBoosters.add(saved.mobBooster);
+			saved.mobBooster = "";
+		}
+		if (saved.boosterIdleSec < 2) saved.boosterIdleSec = 5;
+		if (saved.boosterCommand == null || saved.boosterCommand.isBlank()) saved.boosterCommand = "booster";
+		if (saved.knownBoosters == null) saved.knownBoosters = new java.util.LinkedHashMap<>();
+		if (saved.autoPetBoss == null) saved.autoPetBoss = "";
+		if (saved.autoPetNormal == null) saved.autoPetNormal = "";
+		if (saved.autoPetAfk == null) saved.autoPetAfk = "";
+		if (saved.autoPetAfkMinutes <= 0) saved.autoPetAfkMinutes = 2;
+		if (saved.autoPetAfkOwed == null) saved.autoPetAfkOwed = "";
 		if (saved.trashItems == null) saved.trashItems = new java.util.HashSet<>();
 		if (saved.calloutMutedAreas == null) saved.calloutMutedAreas = new ArrayList<>();
 		if (saved.warps == null) saved.warps = new ArrayList<>();

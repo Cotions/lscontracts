@@ -77,7 +77,7 @@ public final class SilentRefresh {
 
 		boolean free = mc.player != null && mc.getConnection() != null && Ui.screen(mc) == null
 				&& mc.player.isAlive() && tick - lastCombatTick > 20 * 12 && CommandGate.quietFor(QUIET_MS)
-				&& !PetSwap.busy();
+				&& !PetSwap.busy() && !AutoBooster.busy();
 		if (!free) return;
 		if (contractsDue >= 0 && tick >= contractsDue) {
 			contractsDue = -1;

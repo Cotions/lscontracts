@@ -67,7 +67,10 @@ public final class ShopTracker {
 		public List<Cost> items = new ArrayList<>();
 	}
 
-	public record Line(String label, String progress, double ratio, boolean done) {}
+	/** Where the player's progress for an ingredient lives: NONE (gray), IN_PV (yellow), IN_INV (green). */
+	public enum SourceState { NONE, IN_PV, IN_INV }
+
+	public record Line(String label, String progress, double ratio, boolean done, SourceState state) {}
 
 	public record Resolved(String key, String name, long credits, List<Line> lines, double overallRatio) {}
 
@@ -336,12 +339,26 @@ public final class ShopTracker {
 		for (String key : State.saved.trackedShopItems) {
 			Recipe r = State.saved.shopRecipes.get(key);
 			if (r == null) continue;
-			out.add(resolveOne(mc, key, r, totalBase));
+			out.add(resolveOne(mc, key, r, invBase, pvBase, totalBase));
 		}
 		return out;
 	}
 
-	private static Resolved resolveOne(Minecraft mc, String key, Recipe root, Map<String, Long> totalBase) {
+	private static SourceState classify(long invHave, long pvHave, long need) {
+		long total = invHave + pvHave;
+		if (total <= 0) return SourceState.NONE;
+		if (invHave >= need) return SourceState.IN_INV;
+		if (pvHave > 0) return SourceState.IN_PV;
+		return SourceState.IN_INV;
+	}
+
+	private static Resolved resolveOne(
+			Minecraft mc,
+			String key,
+			Recipe root,
+			Map<String, Long> invBase,
+			Map<String, Long> pvBase,
+			Map<String, Long> totalBase) {
 		long[] credits = {0};
 		// Compressed materials aggregated by baseKey -> {baseUnitsNeeded, highestTier, displayBase}
 		Map<String, Long> compNeed = new LinkedHashMap<>();
@@ -360,12 +377,14 @@ public final class ShopTracker {
 		for (var e : exactNeed.entrySet()) {
 			String k = e.getKey();
 			int need = e.getValue();
-			int have = Materials.exactCount(mc, k);
+			int invHave = Materials.exactCountInv(mc, k);
+			int pvHave = Materials.exactCountVault(k);
+			int have = invHave + pvHave;
 			boolean done = have >= need;
 			double ratio = Math.min(1.0, (double) have / need);
 			ratioSum += ratio;
 			ratioCount++;
-			lines.add(new Line(exactDisplay.get(k), Math.min(have, need) + " / " + need, ratio, done));
+			lines.add(new Line(exactDisplay.get(k), Math.min(have, need) + " / " + need, ratio, done, classify(invHave, pvHave, need)));
 		}
 
 		for (var e : compNeed.entrySet()) {
@@ -374,13 +393,15 @@ public final class ShopTracker {
 			int tier = compTier.getOrDefault(bk, 0);
 			long unit = Materials.TIER_MULT[tier];
 			int needAtTier = (int) Math.max(1, Math.round((double) needBase / unit));
+			long invHave = invBase.getOrDefault(bk, 0L);
+			long pvHave = pvBase.getOrDefault(bk, 0L);
 			long haveBase = totalBase.getOrDefault(bk, 0L);
 			boolean done = haveBase >= needBase;
 			double ratio = Math.min(1.0, (double) haveBase / needBase);
 			ratioSum += ratio;
 			ratioCount++;
 			String label = (tier > 0 ? tierPrefix(tier) + " " : "") + compDisplay.get(bk);
-			lines.add(new Line(label, Materials.formatProgress(haveBase, needAtTier, tier), ratio, done));
+			lines.add(new Line(label, Materials.formatProgress(haveBase, needAtTier, tier), ratio, done, classify(invHave, pvHave, needBase)));
 		}
 
 		double overall = ratioCount > 0 ? ratioSum / ratioCount : 1.0;

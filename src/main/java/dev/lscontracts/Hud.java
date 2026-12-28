@@ -426,9 +426,15 @@ public final class Hud {
 			rows.add(new Row(new ItemStack(Items.EMERALD), res.name(), hdrVal, hdrPct,
 					res.overallRatio() >= 1.0 ? GOOD : 0xFF38BDF8, res.overallRatio(), 0));
 			for (ShopTracker.Line l : res.lines()) {
-				rows.add(new Row(ItemStack.EMPTY, "  " + l.label(), l.progress(),
-						l.done() ? "✓" : (int) Math.floor(l.ratio() * 100) + "%",
-						l.done() ? GOOD : MUTED, l.done() ? -1 : l.ratio(), 0));
+				int color = switch (l.state()) {
+					case IN_INV -> GOOD;
+					case IN_PV -> WARN;
+					case NONE -> MUTED;
+				};
+				String pct = l.done()
+						? (l.state() == ShopTracker.SourceState.IN_PV ? "PV" : "✓")
+						: (int) Math.floor(l.ratio() * 100) + "%";
+				rows.add(new Row(ItemStack.EMPTY, "  " + l.label(), l.progress(), pct, color, l.done() ? -1 : l.ratio(), 0));
 			}
 		}
 		out.add(new Card("shop", "Shop Tracker", items.size() + " goal" + (items.size() == 1 ? "" : "s"), 0xFF38BDF8, new ItemStack(Items.EMERALD), rows));

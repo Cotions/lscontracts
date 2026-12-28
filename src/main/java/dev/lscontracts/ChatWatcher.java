@@ -32,6 +32,8 @@ public final class ChatWatcher {
 		Christmas.onChat(n);
 		Pets.onChat(n);
 		PetSwap.onChat(n);
+		AutoPet.onChat(n);
+		AutoBooster.onChat(n);
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		ChatTags.onChat(n, mc.player != null ? mc.player.getName().getString() : null);
 		Alerts.onChat(n, message.getString());

@@ -129,7 +129,7 @@ public class ConfigScreen extends LsScreen {
 		void click(int dir) {}
 	}
 
-	private static final String MENU = "Menu", HUD = "HUD", ALERTS = "Alerts", FILTER = "Chat filter", PETS = "Pets", BOSSES = "Bosses", CHAT = "Chat & commands", AFK = "AFK", RELICS = "Relics";
+	private static final String MENU = "Menu", HUD = "HUD", ALERTS = "Alerts", FILTER = "Chat filter", PETS = "Pets", BOOSTERS = "Boosters", BOSSES = "Bosses", CHAT = "Chat & commands", AFK = "AFK", RELICS = "Relics";
 
 	private static List<Opt> options() {
 		State.Saved s = State.saved;
@@ -139,6 +139,7 @@ public class ConfigScreen extends LsScreen {
 		o.add(new Action(MENU, "Clan pursuits", "Open the server's clan pursuits menu (/" + s.pursuitsCommand + ").", "Open", c -> c.runCommand(s.pursuitsCommand)));
 		o.add(new Action(MENU, "Warps", "Warp anywhere from a list.", "Open", c -> c.open(new WarpScreen())));
 		o.add(new Action(MENU, "Pet swapper", "Fast pet picker (click or 1-9, even across pages).", "Open", c -> c.open(new PetSwapScreen())));
+		o.add(new Action(MENU, "Auto Booster", "Pick mining / mob boosters and toggle automatic pause on idle.", "Open", c -> c.open(new BoosterScreen(c))));
 		o.add(new Action(MENU, "PV switcher and search", "Open any of your PVs with one click, or find an item in them.", "Open", c -> c.open(new VaultScreen())));
 		o.add(new Toggle(MENU, "Buttons on PVs", "On an open PV: a button for each of your PVs, and Deposit, which moves every stack you carry that this PV already has some of (not tools or armor).",
 				() -> s.pvButtons, v -> s.pvButtons = v));
@@ -268,6 +269,59 @@ public class ConfigScreen extends LsScreen {
 				mineIndex, v -> v == 0 ? "OFF" : v == 1 ? "Any" : PetSwap.nice(minePets.get((int) v)), () -> minePets.indexOf(s.miningPet), v -> s.miningPet = minePets.get((int) v)));
 		o.add(new Action(PETS, "Test reminder", "Shows what the boss pet reminder looks like.", "Test", c -> PetReminder.test()));
 
+		if (AutoPet.standaloneLoaded()) {
+			o.add(new Action(PETS, "Auto Pet (standalone active)", "Disabled automatically because the old standalone lsautopet mod is installed. Remove lsautopet to use the built-in Auto Pet.",
+					"External", c -> {}));
+		} else {
+			o.add(new Toggle(PETS, "Auto Pet", "Automatically swaps to your boss pet 30s before a boss spawns (or when a boss bar appears), back to your normal pet after the kill, and optionally to an AFK pet when idle. Also opens with /autopet.",
+					() -> s.autoPet, v -> s.autoPet = v));
+			List<String> apBoss = new ArrayList<>(PetSwap.orderedPets());
+			if (!s.autoPetBoss.isEmpty() && !apBoss.contains(s.autoPetBoss)) apBoss.add(0, s.autoPetBoss);
+			apBoss.add(0, "");
+			double[] apBossIdx = new double[apBoss.size()];
+			for (int i = 0; i < apBossIdx.length; i++) apBossIdx[i] = i;
+			o.add(new Choice(PETS, "Auto Pet: Boss pet", "Pet to wear during boss fights (e.g. Halo Pet).",
+					apBossIdx, v -> v == 0 ? "OFF" : PetSwap.nice(apBoss.get((int) v)),
+					() -> Math.max(0, apBoss.indexOf(s.autoPetBoss)), v -> s.autoPetBoss = apBoss.get((int) v)));
+
+			List<String> apNorm = new ArrayList<>(PetSwap.orderedPets());
+			if (!s.autoPetNormal.isEmpty() && !apNorm.contains(s.autoPetNormal)) apNorm.add(0, s.autoPetNormal);
+			apNorm.add(0, "");
+			double[] apNormIdx = new double[apNorm.size()];
+			for (int i = 0; i < apNormIdx.length; i++) apNormIdx[i] = i;
+			o.add(new Choice(PETS, "Auto Pet: Normal pet", "Pet to put back after the boss (or whichever pet you had on before).",
+					apNormIdx, v -> v == 0 ? "Whichever you wore" : PetSwap.nice(apNorm.get((int) v)),
+					() -> Math.max(0, apNorm.indexOf(s.autoPetNormal)), v -> s.autoPetNormal = apNorm.get((int) v)));
+
+			List<String> apAfk = new ArrayList<>(PetSwap.orderedPets());
+			if (!s.autoPetAfk.isEmpty() && !apAfk.contains(s.autoPetAfk)) apAfk.add(0, s.autoPetAfk);
+			apAfk.add(0, "");
+			double[] apAfkIdx = new double[apAfk.size()];
+			for (int i = 0; i < apAfkIdx.length; i++) apAfkIdx[i] = i;
+			o.add(new Choice(PETS, "Auto Pet: AFK pet", "Pet to swap to when you stop moving/clicking; puts your pet back when you return.",
+					apAfkIdx, v -> v == 0 ? "OFF" : PetSwap.nice(apAfk.get((int) v)),
+					() -> Math.max(0, apAfk.indexOf(s.autoPetAfk)), v -> s.autoPetAfk = apAfk.get((int) v)));
+
+			o.add(new Choice(PETS, "Auto Pet: AFK after", "Minutes with no mouse or key input before swapping to your AFK pet.",
+					new double[] {1, 2, 5, 10, 15}, v -> (int) v + " min",
+					() -> s.autoPetAfkMinutes, v -> s.autoPetAfkMinutes = (int) v));
+		}
+
+		o.add(new Toggle(BOOSTERS, "Auto Booster", "Automatically activates your mining or mob booster when you mine / fight mobs, and runs /booster cancel after you stop. Off by default.",
+				() -> s.autoBooster, v -> {
+					s.autoBooster = v;
+					AutoBooster.clearMissing();
+				}));
+		o.add(new Action(BOOSTERS, "Booster picker",
+				"Pick one or more boosters (max 1 per type) for Mining (left-click) and Mobs (right-click). Mining: "
+						+ AutoBooster.listSummary(s.miningBoosters) + "  |  Mobs: " + AutoBooster.listSummary(s.mobBoosters),
+				"Open", c -> c.open(new BoosterScreen(c))));
+		o.add(new Choice(BOOSTERS, "Idle cancel delay", "Runs /booster cancel after this many seconds with no mining or mob activity.",
+				new double[] {3, 5, 8, 10, 15, 30}, v -> (int) v + "s",
+				() -> s.boosterIdleSec, v -> s.boosterIdleSec = (int) v));
+		o.add(new Action(BOOSTERS, "Refresh boosters", "Silently opens /booster to learn your available boosters.", "Scan", c -> AutoBooster.scanAll()));
+		o.add(new Action(BOOSTERS, "Cancel active booster", "Immediately runs /" + s.boosterCommand + " cancel.", "Cancel", c -> AutoBooster.cancelNow()));
+
 		o.add(new Action(BOSSES, "Per boss settings", "Alerts, timers and auto warp for each boss.", "Open", c -> c.open(new BossesScreen(c))));
 		Set<String> areas = new LinkedHashSet<>();
 		for (Bosses.Boss b : Bosses.BOSSES.values()) areas.add(b.area);
@@ -310,7 +364,7 @@ public class ConfigScreen extends LsScreen {
 		return o;
 	}
 
-	private static final String[] CATS = {MENU, HUD, ALERTS, AFK, FILTER, PETS, BOSSES, RELICS, CHAT};
+	private static final String[] CATS = {MENU, HUD, ALERTS, AFK, FILTER, PETS, BOOSTERS, BOSSES, RELICS, CHAT};
 
 	private static String amount(double v) {
 		if (v <= 0) return "0 (show all)";
@@ -342,8 +396,14 @@ public class ConfigScreen extends LsScreen {
 	private int catRow = CAT_ROW;
 
 	public ConfigScreen(Screen parent) {
+		this(parent, lastCat);
+	}
+
+	public ConfigScreen(Screen parent, String initialCat) {
 		super(Component.literal("LS Contracts HUD settings"));
 		this.parent = parent;
+		this.cat = initialCat == null ? lastCat : initialCat;
+		lastCat = this.cat;
 	}
 
 	@Override

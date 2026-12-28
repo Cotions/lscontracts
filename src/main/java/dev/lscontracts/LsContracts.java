@@ -20,11 +20,13 @@ public class LsContracts implements ClientModInitializer {
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
 	private static KeyMapping openContracts, openPursuits, toggleHud, settings, warps, vaults, clanChat, relics, money, pets;
+	private static boolean openAutoPetSettings;
 
 	@Override
 	public void onInitializeClient() {
 		State.load();
 		Bosses.loadExtra();
+		AutoPet.init();
 
 		KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		openContracts = KeyMappingHelper.registerKeyMapping(
@@ -65,11 +67,30 @@ public class LsContracts implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(CommandGate::onSent);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(ClanChat::onCommand);
 		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(ChatTags::onCommand);
+		if (!AutoPet.standaloneLoaded()) {
+			net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) ->
+					dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("autopet").executes(c -> {
+						openAutoPetSettings = true;
+						return 1;
+					})));
+		}
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (level.isClientSide() && onLightSkies()) {
+				AutoPet.onAttack();
+				if (entity instanceof net.minecraft.world.entity.LivingEntity
+						&& !(entity instanceof net.minecraft.world.entity.player.Player)) {
+					AutoBooster.onMobActivity();
+				}
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			ClanChat.onJoin();
 			Pets.onJoin();
 			PetSwap.onJoin();
+			AutoPet.onJoin();
 			PetReminder.onJoin();
+			AutoBooster.onJoin();
 			VaultSwitch.onJoin();
 			AfkWatch.onJoin();
 			CommandGate.reset();
@@ -124,8 +145,14 @@ public class LsContracts implements ClientModInitializer {
 		AfkWatch.tick(mc);
 		MiningRate.tick();
 		Materials.tick(mc);
+		if (openAutoPetSettings) {
+			openAutoPetSettings = false;
+			Ui.setScreen(mc, new ConfigScreen(null, "Pets"));
+		}
 		Pets.tick(mc);
 		PetSwap.tick(mc);
+		AutoPet.tick(mc);
+		AutoBooster.tick(mc);
 		Trackers.tick(mc);
 		MenuReader.tick(mc);
 		SilentRefresh.tick(mc);

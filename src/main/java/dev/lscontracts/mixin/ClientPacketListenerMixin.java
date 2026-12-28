@@ -1,9 +1,11 @@
 package dev.lscontracts.mixin;
 
+import dev.lscontracts.AutoBooster;
 import dev.lscontracts.PetSwap;
 import dev.lscontracts.SilentRefresh;
 import dev.lscontracts.Trackers;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -45,13 +47,20 @@ public abstract class ClientPacketListenerMixin {
 		if (Minecraft.getInstance().isSameThread()) dev.lscontracts.ChatTags.onServerCompletions();
 	}
 
-	/** Hidden refresh / manual pet swap / counting your PVs: don't show the menu we asked for. Runs only on the game thread. */
+	/** Server rejected a local break (protected block snapped back): discard it so it isn't counted as mined. */
+	@Inject(method = "handleBlockUpdate", at = @At("TAIL"), require = 0)
+	private void lscontracts$blockUpdate(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
+		if (Minecraft.getInstance().isSameThread()) Trackers.onServerBlockUpdate(packet.getPos(), packet.getBlockState());
+	}
+
+	/** Hidden refresh / manual pet swap / auto booster / counting your PVs: don't show the menu we asked for. Runs only on the game thread. */
 	@Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void lscontracts$openScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
 		if (!Minecraft.getInstance().isSameThread()) return;
 		if (SilentRefresh.onOpenScreen(packet.getContainerId(), packet.getTitle())
 				|| dev.lscontracts.VaultSwitch.onOpenScreen(packet.getContainerId(), packet.getTitle())
-				|| PetSwap.onOpenScreen(packet.getType(), packet.getContainerId(), packet.getTitle())) ci.cancel();
+				|| PetSwap.onOpenScreen(packet.getType(), packet.getContainerId(), packet.getTitle())
+				|| AutoBooster.onOpenScreen(packet.getType(), packet.getContainerId(), packet.getTitle())) ci.cancel();
 	}
 
 	@Inject(method = "handleContainerContent", at = @At("HEAD"), cancellable = true)
@@ -64,5 +73,6 @@ public abstract class ClientPacketListenerMixin {
 	private void lscontracts$contentTail(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
 		if (!Minecraft.getInstance().isSameThread()) return;
 		PetSwap.onContent(packet.containerId());
+		AutoBooster.onContent(packet.containerId());
 	}
 }
